@@ -151,7 +151,6 @@ TABBYCAT_APPS = (
 
 INSTALLED_APPS = (
     'daphne',
-    'jet',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
