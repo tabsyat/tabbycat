@@ -11,6 +11,7 @@ COPY . .
 RUN npm run build
 
 # ---- Stage 2: Python app ----
+# Must match python_version in the Pipfile
 FROM python:3.15
 ENV PYTHONUNBUFFERED=1
 WORKDIR /app
@@ -29,9 +30,9 @@ RUN cd tabbycat && ON_RENDER=true REDIS_HOST=localhost REDIS_PORT=6379 \
 
 # Migrations need the database, which isn't reachable during a Docker build,
 # so they run at start-up (render-compile.sh runs them during the build).
+# manage.py lives in tabbycat/, so the worker must start from there.
 CMD cd tabbycat \
     && python manage.py migrate --noinput \
     && python manage.py checkpreferences \
-    && cd .. \
     && (python manage.py runworker notifications adjallocation venues &) \
-    && exec python tabbycat/run-asgi.py
+    && exec python run-asgi.py
