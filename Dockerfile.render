@@ -1,0 +1,37 @@
+# Experimental: runs Tabbycat on Render's Docker runtime instead of its Python
+# runtime. Same build steps (Vite build + collectstatic) and same settings
+# (settings/render.py) as bin/render-compile.sh; only the environment differs.
+
+# ---- Stage 1: build the front end (Node version from .nvmrc) ----
+FROM node:24.12.0-bookworm AS frontend
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+# ---- Stage 2: Python app ----
+FROM python:3.11
+ENV PYTHONUNBUFFERED=1
+WORKDIR /app
+
+RUN pip install --upgrade pip pipenv
+COPY Pipfile Pipfile.lock ./
+RUN pipenv install --system
+
+COPY . .
+# Built JS/CSS, fonts and vendor files from the front-end stage
+COPY --from=frontend /app/tabbycat/static ./tabbycat/static
+
+# settings/render.py reads these at import time; collectstatic needs no real Redis
+RUN cd tabbycat && ON_RENDER=true REDIS_HOST=localhost REDIS_PORT=6379 \
+    python manage.py collectstatic --noinput
+
+# Migrations need the database, which isn't reachable during a Docker build,
+# so they run at start-up (render-compile.sh runs them during the build).
+CMD cd tabbycat \
+    && python manage.py migrate --noinput \
+    && python manage.py checkpreferences \
+    && cd .. \
+    && (python manage.py runworker notifications adjallocation venues &) \
+    && exec python tabbycat/run-asgi.py
