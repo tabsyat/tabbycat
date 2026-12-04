@@ -89,7 +89,7 @@ These URLs can then be distributed to each person in a number of ways. There are
 Motion vetoes from teams
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
-In two-team formats with several motions per round (such as Asian Parliamentary), teams can choose their motion veto on their private URL page instead of meeting the other team and the chair in person. Enable **Teams submit motion vetoes through private URLs** in the **Motions** section of the tournament's **Configuration**; **Motion vetoes** must also be enabled, and each round needs at least three motions.
+In two-team formats with several motions per round (such as Asian Parliamentary), teams can choose their motion veto on their private URL page instead of meeting the other team and the chair in person. Enable **Teams submit motion vetoes through private URLs** in the **Motions** section of the tournament's **Configuration**; **Enable motions** and **Motion vetoes** must also be enabled (Tabbycat won't save the setting otherwise), and each round needs at least three motions.
 
 Once the draw and the motions of a round are released, each speaker's private URL page shows a link to submit their team's veto. Either speaker can pick the motion their team prefers and the motion it vetoes, and change it until the other team submits. Neither team sees anything except how many teams have submitted (0/2, 1/2) until both teams have. The second submission locks the vetoes and decides the debated motion:
 

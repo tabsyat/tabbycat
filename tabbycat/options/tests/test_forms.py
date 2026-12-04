@@ -33,6 +33,8 @@ class TournamentPreferenceFormTests(TestCase):
             ('debate_rules', (('ballots_per_debate_prelim', 'per-adj'), ('teams_in_debate', 4))),
             ('data_entry', (('public_use_password', True), ('public_password', ''))),
             ('ui_options', (('team_code_names', 'everywhere'), ('show_team_institutions', True))),
+            ('motions', (('motion_vetoes_enabled', False), ('team_motion_vetoes', True))),
+            ('motions', (('enable_motions', False), ('team_motion_vetoes', True))),
         ]
         for section, prefs in tests:
             with self.subTest(section=section, prefs=[p[0] for p in prefs]):

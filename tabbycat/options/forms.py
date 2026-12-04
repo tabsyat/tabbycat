@@ -73,6 +73,15 @@ class TournamentPreferenceForm(PreferenceForm):
             if get_pref('public_use_password') and len(get_pref('public_password')) == 0:
                 raise ValidationError({'data_entry__public_password': _("Must set a password if using a password is enabled")})
 
+        elif section == 'motions':
+            if get_pref('team_motion_vetoes'):
+                if not (get_pref('enable_motions') and get_pref('motion_vetoes_enabled')):
+                    raise ValidationError({'motions__team_motion_vetoes': _(
+                        "Teams can only submit motion vetoes if motions and motion vetoes are both enabled")})
+                if t.pref('teams_in_debate') != 2:
+                    raise ValidationError({'motions__team_motion_vetoes': _(
+                        "Teams can only submit motion vetoes in two-team formats")})
+
         elif section == 'ui_options':
             if get_pref('team_code_names') not in ['off', 'all-tooltips'] and get_pref('show_team_institutions'):
                 raise ValidationError({'ui_options__show_team_institutions': _("Showing team institutions defeats the purpose of code names")})

@@ -14,7 +14,8 @@ class VetoesLockedError(Exception):
 
 
 def team_vetoes_enabled(tournament):
-    return (tournament.pref('motion_vetoes_enabled') and
+    return (tournament.pref('enable_motions') and
+            tournament.pref('motion_vetoes_enabled') and
             tournament.pref('team_motion_vetoes') and
             tournament.pref('teams_in_debate') == 2)
 
