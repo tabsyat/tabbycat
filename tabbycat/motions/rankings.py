@@ -1,5 +1,8 @@
+import logging
 import random
 
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
 from django.db import transaction
 from django.utils.translation import gettext as _
 
@@ -7,6 +10,14 @@ from draw.models import DebateTeam
 from draw.types import DebateSide
 
 from .models import TeamMotionRanking
+
+logger = logging.getLogger(__name__)
+
+RANKING_GROUP_PREFIX = 'motion_rankings'
+
+
+def ranking_group_name(tournament_slug, debate_id):
+    return '%s_%s_%s' % (RANKING_GROUP_PREFIX, tournament_slug, debate_id)
 
 
 class RankingsLockedError(Exception):
@@ -72,7 +83,22 @@ def submit_team_ranking(debate_team, preferred_motion, vetoed_motion, submitter=
                 debated_motion_id=motion_id, coin_toss=coin_toss)
             ranking.refresh_from_db()
 
+        transaction.on_commit(lambda: notify_ranking_change(debate, debate_team.id, ranking.locked))
+
     return ranking
+
+
+def notify_ranking_change(debate, debate_team_id, locked):
+    try:
+        async_to_sync(get_channel_layer().group_send)(
+            ranking_group_name(debate.round.tournament.slug, debate.id), {
+                'type': 'send_json',
+                'debate_team': debate_team_id,
+                'locked': locked,
+            },
+        )
+    except Exception:
+        logger.exception("Could not send motion ranking update for debate %d", debate.id)
 
 
 def get_locked_team_rankings(debate):

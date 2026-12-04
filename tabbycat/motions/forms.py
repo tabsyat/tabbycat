@@ -9,15 +9,15 @@ from .models import RoundMotion
 
 class TeamMotionRankingForm(forms.Form):
 
-    vetoed_motion = MotionModelChoiceField(queryset=RoundMotion.objects.none(),
-        label=gettext_lazy("Vetoed motion"))
     preferred_motion = MotionModelChoiceField(queryset=RoundMotion.objects.none(),
         label=gettext_lazy("Preferred motion"))
+    vetoed_motion = MotionModelChoiceField(queryset=RoundMotion.objects.none(),
+        label=gettext_lazy("Vetoed motion"))
 
     def __init__(self, round_motions, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['vetoed_motion'].queryset = round_motions
         self.fields['preferred_motion'].queryset = round_motions
+        self.fields['vetoed_motion'].queryset = round_motions
 
     def clean(self):
         cleaned_data = super().clean()

@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
@@ -101,7 +103,10 @@ class TeamMotionRankingViewTests(TeamMotionRankingTestMixin, TestCase):
         self.assertEqual([t['submitted'] for t in response.context['team_statuses']], [True, True])
         self.assertTrue(response.context['locked'])
         self.assertEqual(response.context['debated_round_motion'].motion, self.m2)
+        self.assertFalse(response.context['coin_toss'])
         self.assertNotIn('ranking_display', response.context)
+        rankings = [[item['seq'] for item in tr['ranking']] for tr in response.context['team_rankings']]
+        self.assertEqual(rankings, [[1, 2, 3], [2, 3, 1]])
 
     def test_team_labels(self):
         response = self.client.get(self.ranking_url(self.aff_speaker))
@@ -183,6 +188,16 @@ class SubmitTeamRankingTests(TeamMotionRankingTestMixin, TestCase):
         ranking = submit_team_ranking(self.neg_dt, self.m2, self.m3, rng=FixedChoice(1))
         self.assertTrue(ranking.coin_toss)
         self.assertEqual(ranking.debated_motion, self.m2)
+
+    def test_notifies_debate_on_submit(self):
+        with patch('motions.rankings.notify_ranking_change') as notify:
+            with self.captureOnCommitCallbacks(execute=True):
+                submit_team_ranking(self.aff_dt, self.m1, self.m3)
+            notify.assert_called_once_with(self.debate, self.aff_dt.id, False)
+            notify.reset_mock()
+            with self.captureOnCommitCallbacks(execute=True):
+                submit_team_ranking(self.neg_dt, self.m2, self.m1)
+            notify.assert_called_once_with(self.debate, self.neg_dt.id, True)
 
     def test_locked_raises(self):
         submit_team_ranking(self.aff_dt, self.m1, self.m3)

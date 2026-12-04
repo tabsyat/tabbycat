@@ -435,6 +435,7 @@ class TeamMotionRankingView(SingleObjectByRandomisedUrlMixin, PersonalizablePubl
             kwargs['ranking_round'] = self.round
             kwargs['round_motions'] = round_motions
             kwargs['team_statuses'] = [{
+                'debate_team_id': dt.id,
                 'label': self.get_team_label(dt, i),
                 'team': dt.team.short_name,
                 'own': dt.id == self.debate_team.id,
@@ -443,9 +444,18 @@ class TeamMotionRankingView(SingleObjectByRandomisedUrlMixin, PersonalizablePubl
             kwargs['locked'] = self.locked
             own = self.own_ranking
             kwargs['own_ranking'] = own
+            kwargs['debate_id'] = self.debate.id
             if self.locked:
                 kwargs['debated_round_motion'] = next(
                     (rm for rm in round_motions if rm.motion_id == self.rankings[0].debated_motion_id), None)
+                kwargs['coin_toss'] = self.rankings[0].coin_toss
+                rankings = {r.debate_team_id: r for r in self.rankings}
+                kwargs['team_rankings'] = [{
+                    'label': self.get_team_label(dt, i),
+                    'team': dt.team.short_name,
+                    'own': dt.id == self.debate_team.id,
+                    'ranking': self.get_ranking_display(rankings[dt.id], round_motions),
+                } for i, dt in enumerate(self.debate_teams) if dt.id in rankings]
             elif own is not None:
                 kwargs['ranking_display'] = self.get_ranking_display(own, round_motions)
         return super().get_context_data(**kwargs)

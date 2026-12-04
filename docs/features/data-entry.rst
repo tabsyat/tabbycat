@@ -91,13 +91,13 @@ Motion rankings from teams
 
 In two-team formats with several motions per round (such as Asian Parliamentary), teams can rank the motions on their private URL page instead of meeting the other team and the chair in person. Enable **Teams submit motion rankings through private URLs** in the **Motions** section of the tournament's **Configuration**; **Enable motions** and **Motion vetoes** must also be enabled (Tabbycat won't save the setting otherwise), and each round needs at least three motions.
 
-Once the draw and the motions of a round are released, each speaker's private URL page shows a link to submit their team's motion ranking. Either speaker can choose the motion their team vetoes and the motion it prefers, see their team's current ranking, and change it until the other team submits. Neither team sees the other team's ranking. The second submission locks the rankings and decides the debated motion:
+Once the draw and the motions of a round are released, each speaker's private URL page shows a link to submit their team's motion ranking. Either speaker can choose the motion their team vetoes and the motion it prefers, see their team's current ranking, and change it until the other team submits. Neither team sees the other team's ranking until both have submitted. The page updates automatically when the other team submits. The second submission locks the rankings and decides the debated motion:
 
 - If the teams vetoed different motions, the remaining motion is debated.
 - If both teams vetoed the same motion and preferred the same motion, that motion is debated.
 - If both teams vetoed the same motion but preferred different motions, one of the two is chosen at random (a coin toss).
 
-Both teams then see the debated motion, and so do the adjudicators on their private URL pages. New ballots for that debate, including ballots submitted through adjudicators' private URLs, have the motion and the vetoes filled in; the adjudicator can still change them. Veto statistics continue to count only vetoes recorded on confirmed ballots.
+Both teams then see the debated motion (marked "coin toss" if it was chosen at random) and both teams' rankings; adjudicators see the debated motion on their private URL pages. New ballots for that debate, including ballots submitted through adjudicators' private URLs, have the motion and the vetoes filled in; the adjudicator can still change them. Veto statistics continue to count only vetoes recorded on confirmed ballots.
 
 To reset a debate's rankings (for example after a mistake), delete its rows under **Team motion rankings** in the **Edit Database** area.
 

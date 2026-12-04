@@ -14,7 +14,7 @@
 {% endblock %}
 
 {% block page-alerts %}
-  {% trans "This page doesn't update by itself. Refresh it to see the latest updates." as p1 %}
+  {% trans "This page updates automatically when the other team submits." as p1 %}
   {% include "components/explainer-card.html" with type="warning" %}
 {% endblock %}
 
@@ -25,30 +25,26 @@
   {% else %}
 
     <div class="card mb-3">
-      <div class="card-body text-center pb-1 row">
+      <div class="list-group list-group-flush">
         {% for status in team_statuses %}
-          <div class="col">
-            <div class="progress" style="height: 1.5rem;">
-              <div class="progress-bar w-100 {% if status.submitted %}bg-success{% else %}bg-danger{% endif %}" role="progressbar">
-                {% if status.submitted %}{% trans "Submitted" %}{% else %}{% trans "Not submitted" %}{% endif %}
-              </div>
-            </div>
-            <h6 class="pt-3 mb-0 text-center text-secondary">{{ status.label }}</h6>
-            <p class="small text-muted mb-2">
-              {{ status.team }}{% if status.own %} ({% trans "you" %}){% endif %}
-            </p>
+          <div class="list-group-item">
+            <strong>{{ status.label }}</strong>: {{ status.team }}{% if status.own %} ({% trans "you" %}){% endif %}
+            <span class="badge ml-2 {% if status.submitted %}badge-success{% else %}badge-danger{% endif %}"
+                  data-ranking-status="{{ status.debate_team_id }}">
+              {% if status.submitted %}{% trans "Submitted" %}{% else %}{% trans "Not submitted" %}{% endif %}
+            </span>
           </div>
         {% endfor %}
+        {% if not locked %}
+          <div class="list-group-item text-muted">
+            {% if own_ranking %}
+              {% trans "Your team has submitted. You can still change your ranking until the other team submits; nothing is shown to either team until then." %}
+            {% else %}
+              {% trans "Choose the motion your team prefers and the one it vetoes. Nothing is shown to either team until both teams have submitted." %}
+            {% endif %}
+          </div>
+        {% endif %}
       </div>
-      {% if not locked %}
-        <div class="card-footer text-muted">
-          {% if own_ranking %}
-            {% trans "Your team has submitted. You can still change your ranking until the other team submits; nothing is shown to either team until then." %}
-          {% else %}
-            {% trans "Choose the motion your team vetoes and the one it prefers. Nothing is shown to either team until both teams have submitted." %}
-          {% endif %}
-        </div>
-      {% endif %}
     </div>
 
     <div class="card mb-3">
@@ -76,19 +72,32 @@
 
     {% if locked %}
 
-      {% if debated_round_motion %}
       <div class="card mb-3 border-success">
         <div class="list-group list-group-flush">
-          <div class="list-group-item">
-            <h6 class="text-muted mb-1">{% trans "Debated motion" %}</h6>
-            <div class="d-flex align-items-center">
-              <div class="badge badge-info mr-3 flex-shrink-0">{{ debated_round_motion.seq }}</div>
-              <div class="lead">{{ debated_round_motion.motion.text }}</div>
+          {% if debated_round_motion %}
+            <div class="list-group-item">
+              <h6 class="text-muted mb-1">
+                {% trans "Motion to be debated" %}{% if coin_toss %} ({% trans "coin toss" %}){% endif %}
+              </h6>
+              <div class="d-flex align-items-center">
+                <div class="badge badge-info mr-3 flex-shrink-0">{{ debated_round_motion.seq }}</div>
+                <div class="lead">{{ debated_round_motion.motion.text }}</div>
+              </div>
             </div>
-          </div>
+          {% endif %}
+          {% for tr in team_rankings %}
+            <div class="list-group-item d-flex flex-wrap align-items-center">
+              <div class="mr-3"><strong>{{ tr.label }}</strong>: {{ tr.team }}{% if tr.own %} ({% trans "you" %}){% endif %}</div>
+              <div class="d-flex align-items-center">
+                {% for item in tr.ranking %}
+                  {% if not forloop.first %}<span class="text-muted mx-2">&gt;</span>{% endif %}
+                  <span class="badge badge-info" style="font-size: 1rem;">{{ item.seq }}</span>
+                {% endfor %}
+              </div>
+            </div>
+          {% endfor %}
         </div>
       </div>
-      {% endif %}
 
     {% else %}
 
@@ -149,3 +158,48 @@
   {% endif %}
 
 {% endblock content %}
+
+{% block js %}
+  {{ block.super }}
+  {% if not unavailable_reason and not locked %}
+    <script>
+      (function () {
+        var url = (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + window.location.host +
+          '/ws/{{ tournament.slug }}/motion_rankings/{{ debate_id }}/'
+        var dirty = false
+        var delay = 1000
+        var wasConnected = false
+        document.querySelectorAll('form select').forEach(function (el) {
+          el.addEventListener('change', function () { dirty = true })
+        })
+
+        function connect () {
+          var socket = new WebSocket(url)
+          socket.onopen = function () {
+            if (wasConnected && !dirty) { window.location.reload() }
+            wasConnected = true
+            delay = 1000
+          }
+          socket.onmessage = function (event) {
+            var data = JSON.parse(event.data)
+            if (data.locked || !dirty) {
+              window.location.reload()
+              return
+            }
+            var badge = document.querySelector('[data-ranking-status="' + data.debate_team + '"]')
+            if (badge) {
+              badge.classList.remove('badge-danger')
+              badge.classList.add('badge-success')
+              badge.textContent = '{{ _("Submitted")|escapejs }}'
+            }
+          }
+          socket.onclose = function () {
+            setTimeout(connect, delay)
+            delay = Math.min(delay * 2, 30000)
+          }
+        }
+        connect()
+      })()
+    </script>
+  {% endif %}
+{% endblock js %}
