@@ -1,0 +1,14 @@
+{% load i18n %}
+{% if debate.team_veto_motion %}
+  <div class="list-group-item lead active">
+    {% if debateadjudicator %}
+      {% blocktrans trimmed with motion=debate.team_veto_motion.text %}
+        The debate will be on: <strong>{{ motion }}</strong>
+      {% endblocktrans %}
+    {% else %}
+      {% blocktrans trimmed with motion=debate.team_veto_motion.text %}
+        You will be debating: <strong>{{ motion }}</strong>
+      {% endblocktrans %}
+    {% endif %}
+  </div>
+{% endif %}

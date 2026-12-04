@@ -1,16 +1,3 @@
-"""Motion vetoes submitted by teams through their private URLs.
-
-Each team picks one motion it prefers and one it vetoes. Nothing is shown to
-either team until both have submitted; the second submission locks the vetoes
-and decides the debated motion:
-
-- vetoed motions are removed;
-- if one motion is left, that is the debated motion;
-- if more are left and both teams prefer the same one of them, that one;
-- otherwise one of the remaining motions is picked at random (a coin toss when
-  both teams vetoed the same motion out of three).
-"""
-
 import random
 
 from django.db import transaction
@@ -33,8 +20,6 @@ def team_vetoes_enabled(tournament):
 
 
 def get_veto_unavailable_reason(debate):
-    """Returns None if teams in this debate can submit vetoes, or else a
-    message saying why not."""
     rd = debate.round
     if not rd.draw_released_for_public:
         return _("The draw for this round hasn't been released yet.")
@@ -48,11 +33,6 @@ def get_veto_unavailable_reason(debate):
 
 
 def select_debated_motion(motion_ids, choices, rng=random):
-    """Decides the debated motion.
-
-    `motion_ids` is the list of the round's motion IDs; `choices` is a list of
-    (preferred_id, vetoed_id) pairs, one per team. Returns a tuple
-    (motion_id, coin_toss)."""
     vetoed = {vetoed_id for _preferred, vetoed_id in choices}
     remaining = [m for m in motion_ids if m not in vetoed]
     if not remaining:
@@ -68,13 +48,9 @@ def select_debated_motion(motion_ids, choices, rng=random):
 
 
 def submit_team_veto(debate_team, preferred_motion, vetoed_motion, submitter=None, rng=random):
-    """Saves a team's choice and, if it is the second team to submit, locks
-    the vetoes and decides the debated motion. Raises VetoesLockedError if the
-    vetoes for this debate are already locked."""
     debate = debate_team.debate
     with transaction.atomic():
-        # Lock both teams' rows so two simultaneous submissions can't both
-        # think they were the first.
+        # Serialise both teams' submissions so only one can be second
         list(DebateTeam.objects.select_for_update().filter(debate=debate))
 
         existing = list(TeamMotionVeto.objects.filter(debate_team__debate=debate))
@@ -99,8 +75,6 @@ def submit_team_veto(debate_team, preferred_motion, vetoed_motion, submitter=Non
 
 
 def get_locked_team_vetoes(debate):
-    """Returns a dict {side: TeamMotionVeto} if both teams have submitted, or
-    an empty dict otherwise."""
     vetoes = TeamMotionVeto.objects.filter(
         debate_team__debate=debate, debated_motion__isnull=False,
     ).select_related('debate_team')

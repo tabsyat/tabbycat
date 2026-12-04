@@ -13,12 +13,11 @@ class MotionRadioChoiceField(forms.ModelChoiceField):
 
 
 class TeamMotionVetoForm(forms.Form):
-    """A team's preferred motion and motion veto, from its private URL."""
 
-    preferred_motion = MotionRadioChoiceField(queryset=Motion.objects.none(), empty_label=None,
-        label=gettext_lazy("Preferred motion (your first choice)"))
     vetoed_motion = MotionRadioChoiceField(queryset=Motion.objects.none(), empty_label=None,
         label=gettext_lazy("Vetoed motion (your last choice)"))
+    preferred_motion = MotionRadioChoiceField(queryset=Motion.objects.none(), empty_label=None,
+        label=gettext_lazy("Preferred motion (your first choice)"))
 
     def __init__(self, motions, *args, **kwargs):
         super().__init__(*args, **kwargs)

@@ -70,10 +70,7 @@ class DebateTeamMotionPreference(models.Model):
 
 
 class TeamMotionVeto(models.Model):
-    """A team's motion preference and veto, submitted through a private URL
-    before the debate. Kept apart from DebateTeamMotionPreference, which belongs
-    to a ballot: the ballot form copies vetoes from here once both teams have
-    submitted, so statistics keep counting vetoes from confirmed ballots only."""
+    """A team's motion preference and veto, submitted through a private URL."""
 
     debate_team = models.OneToOneField('draw.DebateTeam', models.CASCADE,
         related_name='team_motion_veto',
@@ -87,7 +84,6 @@ class TeamMotionVeto(models.Model):
     timestamp = models.DateTimeField(auto_now=True,
         verbose_name=_("timestamp"))
 
-    # Set on both teams' rows when the second team submits; the vetoes are locked from then.
     debated_motion = models.ForeignKey(Motion, models.SET_NULL, blank=True, null=True, related_name='+',
         verbose_name=_("debated motion"))
     coin_toss = models.BooleanField(default=False,

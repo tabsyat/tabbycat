@@ -332,9 +332,6 @@ class PublicGlobalMotionStatisticsView(BasePublicMotionStatisticsView, GlobalMot
 
 
 class TeamMotionVetoView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicTournamentPageMixin, FormView):
-    """Lets a speaker submit their team's preferred motion and veto from their
-    private URL. Choices stay hidden until both teams have submitted."""
-
     template_name = 'team_motion_veto.html'
     page_title = gettext_lazy("Motion Veto")
     page_emoji = '🙅'
@@ -364,7 +361,6 @@ class TeamMotionVetoView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicT
                 'debate_team__team', 'preferred_motion', 'vetoed_motion', 'debated_motion'))
 
     def get_team_label(self, debate_team, index):
-        """Side name if sides are confirmed, otherwise "Team 1", "Team 2"."""
         if self.debate.sides_confirmed:
             return get_side_name(self.tournament, debate_team.side, 'full').title()
         return _("Team %(number)d") % {'number': index + 1}

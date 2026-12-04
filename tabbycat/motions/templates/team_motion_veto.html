@@ -7,6 +7,12 @@
 {% endblock %}
 {% block noindex %}<meta name="robots" content="noindex" />{% endblock %}
 
+{% block page-subnav-sections %}
+  <a class="btn btn-outline-primary" href="{{ private_url_index }}">
+    <i data-icon="chevron-left"></i> {% trans "Back to your private URL page" %}
+  </a>
+{% endblock %}
+
 {% block content %}
 
   {% if unavailable_reason %}
@@ -105,14 +111,16 @@
               {% for field in form %}
                 <fieldset class="form-group">
                   <legend class="col-form-label font-weight-bold">{{ field.label }}</legend>
-                  {% for radio in field %}
-                    <div class="form-check mb-2">
-                      <input type="radio" class="form-check-input" id="{{ radio.id_for_label }}"
-                             name="{{ radio.data.name }}" value="{{ radio.data.value }}"
-                             {% if radio.data.selected %}checked{% endif %} required>
-                      <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
-                    </div>
-                  {% endfor %}
+                  <div class="btn-group-toggle" data-toggle="buttons">
+                    {% for radio in field %}
+                      <label class="btn btn-block text-left text-wrap mb-2 {% if field.name == 'vetoed_motion' %}btn-outline-danger{% else %}btn-outline-success{% endif %}{% if radio.data.selected %} active{% endif %}">
+                        <input type="radio" id="{{ radio.id_for_label }}" name="{{ radio.data.name }}"
+                               value="{{ radio.data.value }}" autocomplete="off"
+                               {% if radio.data.selected %}checked{% endif %} required>
+                        {{ radio.choice_label }}
+                      </label>
+                    {% endfor %}
+                  </div>
                   {% if field.errors %}{{ field.errors }}{% endif %}
                 </fieldset>
               {% endfor %}
@@ -131,7 +139,5 @@
     {% endif %}
 
   {% endif %}
-
-  <p class="mt-3"><a href="{{ private_url_index }}">{% trans "Back to your private URL page" %}</a></p>
 
 {% endblock content %}

@@ -414,8 +414,6 @@ class BaseBallotSetForm(BaseResultForm):
         return initial
 
     def initial_from_team_vetoes(self, initial):
-        """For a new ballot, fills in the debated motion and the vetoes that the
-        teams submitted through their private URLs, once both have submitted."""
         team_vetoes = get_locked_team_vetoes(self.debate)
         if not team_vetoes:
             return

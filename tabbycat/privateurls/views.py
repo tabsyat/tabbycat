@@ -12,7 +12,7 @@ from django.utils.translation import ngettext
 from checkins.models import PersonIdentifier
 from checkins.utils import get_unexpired_checkins
 from draw.models import DebateTeam
-from motions.models import TeamMotionVeto
+from motions.models import Motion, TeamMotionVeto
 from motions.vetoes import team_vetoes_enabled
 from notifications.models import BulkNotification, SentMessage
 from notifications.views import RoleColumnMixin, TournamentTemplateEmailCreateView
@@ -218,9 +218,20 @@ class PersonIndexView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicTour
         else:
             return TeamDebateTable.get_table(self, self.object.speaker.team)
 
+    @staticmethod
+    def add_team_veto_motions(allocations) -> None:
+        if not allocations:
+            return
+        debates = [allocation.debate for allocation in allocations]
+        vetoes = TeamMotionVeto.objects.filter(
+            debate_team__debate__in=debates, debated_motion__isnull=False,
+        ).values_list('debate_team__debate_id', 'debated_motion_id')
+        motion_ids = {debate_id: motion_id for debate_id, motion_id in vetoes}
+        motions = Motion.objects.in_bulk(set(motion_ids.values()))
+        for debate in debates:
+            debate.team_veto_motion = motions.get(motion_ids.get(debate.id))
+
     def get_team_veto_context(self, team) -> Dict[str, Any]:
-        """Link to the motion veto page once the team's current debate has its
-        motions released."""
         rounds = self.tournament.current_rounds or [self.tournament.current_round]
         debate_team = DebateTeam.objects.filter(team=team, debate__round__in=rounds).select_related(
             'debate__round').order_by('debate__round__seq').first()
@@ -273,6 +284,9 @@ class PersonIndexView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicTour
                 kwargs['speaker_invite_link'] = self.request.build_absolute_uri(
                     reverse_tournament('reg-create-speaker', self.tournament, kwargs={'pk': team.pk}) + '?key=' + invitation.url_key,
                 )
+
+        if team_vetoes_enabled(t):
+            self.add_team_veto_motions(kwargs.get('debateadjudications') or kwargs.get('debateteams'))
 
         kwargs['draw_released'] = draw_released
         kwargs['feedback_pref'] = t.pref('participant_feedback') == 'private-urls'

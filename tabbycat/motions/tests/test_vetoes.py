@@ -12,8 +12,6 @@ from ..vetoes import select_debated_motion, submit_team_veto, VetoesLockedError
 
 
 class FixedChoice:
-    """Stands in for `random`, always picking the item at `index`."""
-
     def __init__(self, index):
         self.index = index
 
@@ -26,7 +24,6 @@ class SelectDebatedMotionTests(SimpleTestCase):
     motions = [1, 2, 3]
 
     def test_different_vetoes_leave_one_motion(self):
-        # Gov ranks 1, 2, 3 (prefers 1, vetoes 3); Opp ranks 2, 3, 1 (prefers 2, vetoes 1)
         self.assertEqual(select_debated_motion(self.motions, [(1, 3), (2, 1)]), (2, False))
 
     def test_same_veto_same_preference(self):
@@ -38,9 +35,7 @@ class SelectDebatedMotionTests(SimpleTestCase):
         self.assertEqual(select_debated_motion(self.motions, choices, rng=FixedChoice(1)), (2, True))
 
     def test_more_than_three_motions(self):
-        # Two motions left and both teams prefer the same one of them
         self.assertEqual(select_debated_motion([1, 2, 3, 4], [(2, 1), (2, 4)]), (2, False))
-        # Two motions left and the preferences differ
         self.assertEqual(select_debated_motion([1, 2, 3, 4], [(2, 1), (3, 4)], rng=FixedChoice(1)), (3, True))
 
 
@@ -67,7 +62,6 @@ class TeamMotionVetoTestMixin(CompletedTournamentTestMixin):
             speaker.url_key = 'vetotestkey%d' % i
             speaker.save()
 
-        # motions in seq order: m1, m2, m3
         self.m1, self.m2, self.m3 = [rm.motion for rm in self.round.roundmotion_set.order_by('seq')]
         cache.clear()
 
@@ -93,14 +87,12 @@ class TeamMotionVetoViewTests(TeamMotionVetoTestMixin, TestCase):
         self.assertEqual([t['submitted'] for t in response.context['team_statuses']], [False, False])
         self.assertFalse(response.context['locked'])
 
-        # Gov prefers 1, vetoes 3
         self.submit(self.aff_speaker, self.m1, self.m3)
         response = self.client.get(self.veto_url(self.neg_speaker))
         self.assertEqual([t['submitted'] for t in response.context['team_statuses']], [True, False])
         self.assertFalse(response.context['locked'])
-        self.assertNotIn('team_vetoes', response.context)  # other team's choice stays hidden
+        self.assertNotIn('team_vetoes', response.context)
 
-        # Opp prefers 2, vetoes 1 -> both submitted, locked, motion 2 debated
         self.submit(self.neg_speaker, self.m2, self.m1)
         vetoes = TeamMotionVeto.objects.filter(debate_team__debate=self.debate)
         self.assertEqual(vetoes.count(), 2)
@@ -123,13 +115,12 @@ class TeamMotionVetoViewTests(TeamMotionVetoTestMixin, TestCase):
         self.assertEqual([t['label'] for t in response.context['team_statuses']], ['Team 1', 'Team 2'])
 
     def test_choices_show_current_motion_text(self):
-        # Editing a motion's text after submission shows the new text, not the old reference
         self.submit(self.aff_speaker, self.m1, self.m3)
         self.submit(self.neg_speaker, self.m2, self.m1)
         self.m1.text = 'This House would test edited motions'
         self.m1.save()
         response = self.client.get(self.veto_url(self.aff_speaker))
-        self.assertContains(response, 'This House would test edited motions', count=3)  # list, Gov preferred, Opp vetoed
+        self.assertContains(response, 'This House would test edited motions', count=3)
 
     def test_team_can_change_before_other_team_submits(self):
         self.submit(self.aff_speaker, self.m1, self.m3)
@@ -168,6 +159,14 @@ class TeamMotionVetoViewTests(TeamMotionVetoTestMixin, TestCase):
         self.assertEqual(response.context['team_veto_url'], self.veto_url(self.aff_speaker))
         self.assertFalse(response.context['team_veto_locked'])
         self.assertNotContains(response, 'teams submitted')
+        self.assertNotContains(response, 'You will be debating')
+
+        submit_team_veto(self.aff_dt, self.m1, self.m3)
+        submit_team_veto(self.neg_dt, self.m2, self.m1)
+        response = self.client.get(url)
+        self.assertTrue(response.context['team_veto_locked'])
+        self.assertContains(response, 'You will be debating')
+        self.assertContains(response, self.m2.text)
 
 
 class SubmitTeamVetoTests(TeamMotionVetoTestMixin, TestCase):
