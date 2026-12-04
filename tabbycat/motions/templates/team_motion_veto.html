@@ -7,6 +7,16 @@
 {% endblock %}
 {% block noindex %}<meta name="robots" content="noindex" />{% endblock %}
 
+{% block extra-css %}
+  <style>
+    @media (max-width: 575.98px) {
+      .veto-table th, .veto-table td { padding: 0.5rem; }
+      .veto-table .card-title { font-size: 1.1rem; }
+      .veto-table .veto-col { width: 4rem !important; min-width: 4rem !important; }
+    }
+  </style>
+{% endblock %}
+
 {% block page-subnav-sections %}
   <a class="btn btn-outline-primary" href="{{ private_url_index }}">
     <i data-icon="chevron-left"></i> {% trans "Back to your private URL page" %}
@@ -35,7 +45,7 @@
             </div>
             <h6 class="pt-3 mb-0 text-center text-secondary">{{ status.label }}</h6>
             <p class="small text-muted mb-2">
-              {{ status.team }}{% if status.own %} ({% trans "your team" %}){% endif %}
+              {{ status.team }}{% if status.own %} ({% trans "you" %}){% endif %}
             </p>
           </div>
         {% endfor %}
@@ -80,7 +90,7 @@
           <div class="list-group-item">
             <h6 class="text-muted mb-1">{% trans "Debated motion" %}</h6>
             <div class="d-flex align-items-center">
-              <div class="badge badge-info mr-3">{{ debated_seq }}</div>
+              <div class="badge badge-info mr-3 flex-shrink-0">{{ debated_seq }}</div>
               <div class="lead">{{ debated_motion.text }}</div>
             </div>
             {% if coin_toss %}
@@ -93,13 +103,13 @@
             <div class="list-group-item">
               <strong>{{ tv.label }}</strong> ({{ tv.team }})
               <div class="d-flex align-items-center mt-2">
-                <span class="text-muted small text-uppercase mr-3" style="width: 5rem;">{% trans "Vetoed" %}</span>
-                <div class="badge badge-info mr-3">{{ tv.vetoed_seq }}</div>
+                <span class="text-muted small text-uppercase mr-2 flex-shrink-0" style="width: 6.5rem;">{% trans "Vetoed" %}</span>
+                <div class="badge badge-info mr-3 flex-shrink-0">{{ tv.vetoed_seq }}</div>
                 <div>{{ tv.vetoed.text }}</div>
               </div>
               <div class="d-flex align-items-center mt-1">
-                <span class="text-muted small text-uppercase mr-3" style="width: 5rem;">{% trans "Preferred" %}</span>
-                <div class="badge badge-info mr-3">{{ tv.preferred_seq }}</div>
+                <span class="text-muted small text-uppercase mr-2 flex-shrink-0" style="width: 6.5rem;">{% trans "Preferred" %}</span>
+                <div class="badge badge-info mr-3 flex-shrink-0">{{ tv.preferred_seq }}</div>
                 <div>{{ tv.preferred.text }}</div>
               </div>
             </div>
@@ -120,16 +130,17 @@
         {% endif %}
 
         <div class="card">
-          <table class="table mb-0">
+          <div class="table-responsive">
+          <table class="table hide-hover veto-table mb-0">
             <thead>
               <tr>
-                <th class="border-top-0 pt-4">
+                <th class="border-top-0 text-center align-bottom pt-4">
                   <h4 class="card-title mb-0">
                     {% blocktrans trimmed with round=veto_round.name %}Motions ({{ round }}){% endblocktrans %}
                   </h4>
                 </th>
                 {% for field in form %}
-                  <th class="border-top-0 border-left text-center align-bottom pt-4 px-3" style="width: 7rem; min-width: 6rem;">
+                  <th class="veto-col border-top-0 border-left text-center align-bottom pt-4 px-3" style="width: 7rem; min-width: 6rem;">
                     <h4 class="card-title mb-0">{{ field.label }}</h4>
                   </th>
                 {% endfor %}
@@ -141,7 +152,7 @@
                   <tr>
                     <td class="align-middle">
                       <div class="d-flex align-items-center">
-                        <div class="badge badge-info mr-3">{{ row.rm.seq }}</div>
+                        <div class="badge badge-info mr-3 flex-shrink-0">{{ row.rm.seq }}</div>
                         <div class="flex-grow-1 d-flex flex-column flex-md-row align-items-md-center">
                           <div class="mr-auto pr-md-3">{{ motion.text }}</div>
                           {% if motion.info_slide %}
@@ -156,13 +167,14 @@
                         </div>
                       </div>
                     </td>
-                    <td class="align-middle border-left text-center px-3">{{ row.veto.tag }}</td>
-                    <td class="align-middle border-left text-center px-3">{{ row.prefer.tag }}</td>
+                    <td class="veto-col align-middle border-left text-center px-3">{{ row.veto.tag }}</td>
+                    <td class="veto-col align-middle border-left text-center px-3">{{ row.prefer.tag }}</td>
                   </tr>
                 {% endwith %}
               {% endfor %}
             </tbody>
           </table>
+          </div>
           <div class="list-group list-group-flush border-top">
             {% if own_veto %}
               {% trans "Update Veto" as title %}
