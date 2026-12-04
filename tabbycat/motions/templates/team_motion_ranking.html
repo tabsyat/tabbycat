@@ -7,14 +7,6 @@
 {% endblock %}
 {% block noindex %}<meta name="robots" content="noindex" />{% endblock %}
 
-{% block extra-css %}
-  <style>
-    @media (min-width: 768px) {
-      .ranking-line { width: auto !important; }
-    }
-  </style>
-{% endblock %}
-
 {% block page-subnav-sections %}
   <a class="btn btn-outline-primary" href="{{ private_url_index }}">
     <i data-icon="chevron-left"></i> {% trans "Back to your private URL page" %}
@@ -32,27 +24,70 @@
     {% include "components/alert.html" with type="info" message=unavailable_reason %}
   {% else %}
 
+    {% if locked and debated_round_motion %}
+      <div class="card mb-3 border-success" style="border-width: 2px;">
+        <div class="list-group list-group-flush">
+          <div class="list-group-item">
+            <h6 class="text-muted mb-1">
+              {% trans "Motion to be debated" %}{% if chosen_randomly %} ({% trans "chosen randomly" %}){% endif %}
+            </h6>
+            <div class="d-flex align-items-center">
+              <div class="badge badge-info mr-3 flex-shrink-0">{{ debated_round_motion.seq }}</div>
+              <div class="lead">{{ debated_round_motion.motion.text }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
     <div class="card mb-3">
       <div class="list-group list-group-flush">
         {% for status in team_statuses %}
-          <div class="list-group-item d-flex flex-wrap align-items-center">
-            <div class="mr-3">
+          <div class="list-group-item d-flex flex-column flex-md-row align-items-md-center">
+            <div class="mr-auto pr-3">
+              {% if not locked %}
+                <span data-ranking-status="{{ status.debate_team_id }}">
+                  <span class="text-success {% if not status.submitted %}d-none{% endif %}" data-status="submitted" title="{% trans "Submitted" %}">
+                    <i data-icon="check"></i><span class="sr-only">{% trans "Submitted" %}</span>
+                  </span>
+                  <span class="text-danger {% if status.submitted %}d-none{% endif %}" data-status="not-submitted" title="{% trans "Not submitted" %}">
+                    <i data-icon="x"></i><span class="sr-only">{% trans "Not submitted" %}</span>
+                  </span>
+                </span>
+              {% endif %}
               <strong>{{ status.label }}</strong>: {{ status.team }}{% if status.own %} ({% trans "you" %}){% endif %}
-              <span class="badge ml-2 {% if status.submitted %}badge-success{% else %}badge-danger{% endif %}"
-                    data-ranking-status="{{ status.debate_team_id }}">
-                {% if status.submitted %}{% trans "Submitted" %}{% else %}{% trans "Not submitted" %}{% endif %}
-              </span>
             </div>
             {% if status.ranking %}
-              <div class="d-flex align-items-start w-100 mt-2 mt-md-0 ranking-line">
-                <span class="text-muted mr-2">{% if locked %}{% trans "Ranking:" %}{% else %}{% trans "Current ranking:" %}{% endif %}</span>
-                {% for item in status.ranking %}
-                  {% if not forloop.first %}<span class="text-muted mx-1">&gt;</span>{% endif %}
-                  <div class="text-center" style="min-width: 4rem;">
-                    <span class="badge badge-info" style="font-size: 1rem;">{{ item.seq }}</span>
-                    {% if item.label %}<div class="small text-muted">({{ item.label }})</div>{% endif %}
+              <div class="pt-md-0 pt-2">
+                <button type="button" class="btn btn-sm btn-secondary btn-block"
+                        data-toggle="modal" data-target="#ranking_{{ status.debate_team_id }}">
+                  {% trans "View Ranking" %}
+                </button>
+                <div class="modal fade" id="ranking_{{ status.debate_team_id }}" tabindex="-1" role="dialog" aria-hidden="true">
+                  <div class="modal-dialog modal-dialog-centered text-left" role="document">
+                    <div class="modal-content">
+                      <div class="modal-header">
+                        <h5 class="modal-title">
+                          {% blocktrans trimmed with side=status.label %}{{ side }} Ranking{% endblocktrans %}
+                        </h5>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="{% trans "Close" %}">
+                          <span aria-hidden="true">&times;</span>
+                        </button>
+                      </div>
+                      <div class="modal-body">
+                        <div class="d-flex justify-content-center align-items-start py-2">
+                          {% for item in status.ranking %}
+                            {% if not forloop.first %}<div class="h4 text-muted mx-2 mt-1">&gt;</div>{% endif %}
+                            <div class="text-center" style="min-width: 5rem;">
+                              <div class="badge badge-info" style="font-size: 1.5rem; padding: 0.35em 0.6em;">{{ item.seq }}</div>
+                              {% if item.label %}<div class="small text-muted text-nowrap mt-1">({{ item.label }})</div>{% endif %}
+                            </div>
+                          {% endfor %}
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                {% endfor %}
+                </div>
               </div>
             {% endif %}
           </div>
@@ -68,24 +103,6 @@
         {% endif %}
       </div>
     </div>
-
-    {% if locked %}
-      {% if debated_round_motion %}
-        <div class="card mb-3 border-success">
-          <div class="list-group list-group-flush">
-            <div class="list-group-item">
-              <h6 class="text-muted mb-1">
-                {% trans "Motion to be debated" %}{% if chosen_randomly %} ({% trans "chosen randomly" %}){% endif %}
-              </h6>
-              <div class="d-flex align-items-center">
-                <div class="badge badge-info mr-3 flex-shrink-0">{{ debated_round_motion.seq }}</div>
-                <div class="lead">{{ debated_round_motion.motion.text }}</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      {% endif %}
-    {% endif %}
 
     <div class="card mb-3">
       <div class="list-group list-group-flush">
@@ -176,11 +193,10 @@
               window.location.reload()
               return
             }
-            var badge = document.querySelector('[data-ranking-status="' + data.debate_team + '"]')
-            if (badge) {
-              badge.classList.remove('badge-danger')
-              badge.classList.add('badge-success')
-              badge.textContent = '{{ _("Submitted")|escapejs }}'
+            var status = document.querySelector('[data-ranking-status="' + data.debate_team + '"]')
+            if (status) {
+              status.querySelector('[data-status="submitted"]').classList.remove('d-none')
+              status.querySelector('[data-status="not-submitted"]').classList.add('d-none')
             }
           }
           socket.onclose = function () {
