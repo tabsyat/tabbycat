@@ -7,6 +7,14 @@
 {% endblock %}
 {% block noindex %}<meta name="robots" content="noindex" />{% endblock %}
 
+{% block extra-css %}
+  <style>
+    @media (min-width: 768px) {
+      .ranking-line { width: auto !important; }
+    }
+  </style>
+{% endblock %}
+
 {% block page-subnav-sections %}
   <a class="btn btn-outline-primary" href="{{ private_url_index }}">
     <i data-icon="chevron-left"></i> {% trans "Back to your private URL page" %}
@@ -27,12 +35,23 @@
     <div class="card mb-3">
       <div class="list-group list-group-flush">
         {% for status in team_statuses %}
-          <div class="list-group-item">
-            <strong>{{ status.label }}</strong>: {{ status.team }}{% if status.own %} ({% trans "you" %}){% endif %}
-            <span class="badge ml-2 {% if status.submitted %}badge-success{% else %}badge-danger{% endif %}"
-                  data-ranking-status="{{ status.debate_team_id }}">
-              {% if status.submitted %}{% trans "Submitted" %}{% else %}{% trans "Not submitted" %}{% endif %}
-            </span>
+          <div class="list-group-item d-flex flex-wrap align-items-center">
+            <div class="mr-3">
+              <strong>{{ status.label }}</strong>: {{ status.team }}{% if status.own %} ({% trans "you" %}){% endif %}
+              <span class="badge ml-2 {% if status.submitted %}badge-success{% else %}badge-danger{% endif %}"
+                    data-ranking-status="{{ status.debate_team_id }}">
+                {% if status.submitted %}{% trans "Submitted" %}{% else %}{% trans "Not submitted" %}{% endif %}
+              </span>
+            </div>
+            {% if status.ranking %}
+              <div class="d-flex align-items-center w-100 mt-2 mt-md-0 ranking-line">
+                <span class="text-muted mr-2">{% if locked %}{% trans "Ranking:" %}{% else %}{% trans "Current ranking:" %}{% endif %}</span>
+                {% for seq in status.ranking %}
+                  {% if not forloop.first %}<span class="text-muted mx-2">&gt;</span>{% endif %}
+                  <span class="badge badge-info" style="font-size: 1rem;">{{ seq }}</span>
+                {% endfor %}
+              </div>
+            {% endif %}
           </div>
         {% endfor %}
         {% if not locked %}
@@ -46,6 +65,24 @@
         {% endif %}
       </div>
     </div>
+
+    {% if locked %}
+      {% if debated_round_motion %}
+        <div class="card mb-3 border-success">
+          <div class="list-group list-group-flush">
+            <div class="list-group-item">
+              <h6 class="text-muted mb-1">
+                {% trans "Motion to be debated" %}{% if chosen_randomly %} ({% trans "chosen randomly" %}){% endif %}
+              </h6>
+              <div class="d-flex align-items-center">
+                <div class="badge badge-info mr-3 flex-shrink-0">{{ debated_round_motion.seq }}</div>
+                <div class="lead">{{ debated_round_motion.motion.text }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+    {% endif %}
 
     <div class="card mb-3">
       <div class="list-group list-group-flush">
@@ -70,36 +107,7 @@
       </div>
     </div>
 
-    {% if locked %}
-
-      <div class="card mb-3 border-success">
-        <div class="list-group list-group-flush">
-          {% if debated_round_motion %}
-            <div class="list-group-item">
-              <h6 class="text-muted mb-1">
-                {% trans "Motion to be debated" %}{% if coin_toss %} ({% trans "coin toss" %}){% endif %}
-              </h6>
-              <div class="d-flex align-items-center">
-                <div class="badge badge-info mr-3 flex-shrink-0">{{ debated_round_motion.seq }}</div>
-                <div class="lead">{{ debated_round_motion.motion.text }}</div>
-              </div>
-            </div>
-          {% endif %}
-          {% for tr in team_rankings %}
-            <div class="list-group-item d-flex flex-wrap align-items-center">
-              <div class="mr-3"><strong>{{ tr.label }}</strong>: {{ tr.team }}{% if tr.own %} ({% trans "you" %}){% endif %}</div>
-              <div class="d-flex align-items-center">
-                {% for item in tr.ranking %}
-                  {% if not forloop.first %}<span class="text-muted mx-2">&gt;</span>{% endif %}
-                  <span class="badge badge-info" style="font-size: 1rem;">{{ item.seq }}</span>
-                {% endfor %}
-              </div>
-            </div>
-          {% endfor %}
-        </div>
-      </div>
-
-    {% else %}
+    {% if not locked %}
 
       <form method="POST">
         {% csrf_token %}
@@ -120,27 +128,6 @@
                   {% include "components/form-field.html" with double=True %}
                 {% endfor %}
               </div>
-            </div>
-
-            <div class="list-group-item">
-              <label>{% trans "Your current ranking" %}</label>
-              {% if ranking_display %}
-                <div class="d-flex justify-content-center align-items-start py-2">
-                  {% for item in ranking_display %}
-                    {% if not forloop.first %}
-                      <div class="h4 text-muted mx-2 mt-1">&gt;</div>
-                    {% endif %}
-                    <div class="text-center" style="min-width: 4.5rem;">
-                      <div class="badge badge-info" style="font-size: 1.5rem; padding: 0.35em 0.6em;">{{ item.seq }}</div>
-                      {% if item.label %}
-                        <div class="small text-muted mt-1">({{ item.label }})</div>
-                      {% endif %}
-                    </div>
-                  {% endfor %}
-                </div>
-              {% else %}
-                <p class="text-muted mb-0">{% trans "Nothing submitted yet." %}</p>
-              {% endif %}
             </div>
 
             {% if own_ranking %}

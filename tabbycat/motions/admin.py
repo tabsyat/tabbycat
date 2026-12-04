@@ -24,7 +24,7 @@ class DebateTeamMotionPreferenceAdmin(TabbycatModelAdminFieldsMixin, ModelAdmin)
 
 @admin.register(TeamMotionRanking)
 class TeamMotionRankingAdmin(TabbycatModelAdminFieldsMixin, ModelAdmin):
-    list_display = ('debate_team', 'preferred_motion', 'vetoed_motion', 'debated_motion', 'coin_toss', 'submitter', 'timestamp')
+    list_display = ('debate_team', 'preferred_motion', 'vetoed_motion', 'debated_motion', 'chosen_randomly', 'submitter', 'timestamp')
     list_filter = ('debate_team__debate__round',)
     raw_id_fields = ('debate_team', 'submitter')
 

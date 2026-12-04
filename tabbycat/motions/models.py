@@ -86,8 +86,8 @@ class TeamMotionRanking(models.Model):
 
     debated_motion = models.ForeignKey(Motion, models.SET_NULL, blank=True, null=True, related_name='+',
         verbose_name=_("debated motion"))
-    coin_toss = models.BooleanField(default=False,
-        verbose_name=_("chosen by coin toss"),
+    chosen_randomly = models.BooleanField(default=False,
+        verbose_name=_("chosen randomly"),
         help_text=_("Both teams vetoed the same motion and preferred different ones, so the debated motion was chosen at random"))
 
     class Meta:

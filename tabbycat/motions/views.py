@@ -417,12 +417,10 @@ class TeamMotionRankingView(SingleObjectByRandomisedUrlMixin, PersonalizablePubl
         return reverse_tournament('motions-team-ranking', self.tournament, kwargs={'url_key': self.object.url_key})
 
     def get_ranking_display(self, ranking, round_motions):
+        seqs = {rm.motion_id: rm.seq for rm in round_motions}
         middle = [rm.seq for rm in round_motions
                   if rm.motion_id not in (ranking.preferred_motion_id, ranking.vetoed_motion_id)]
-        seqs = {rm.motion_id: rm.seq for rm in round_motions}
-        return ([{'seq': seqs.get(ranking.preferred_motion_id), 'label': _("Preferred")}] +
-                [{'seq': seq, 'label': ''} for seq in middle] +
-                [{'seq': seqs.get(ranking.vetoed_motion_id), 'label': _("Vetoed")}])
+        return [seqs.get(ranking.preferred_motion_id)] + middle + [seqs.get(ranking.vetoed_motion_id)]
 
     def get_context_data(self, **kwargs):
         kwargs['team'] = self.object.team
@@ -430,32 +428,30 @@ class TeamMotionRankingView(SingleObjectByRandomisedUrlMixin, PersonalizablePubl
         kwargs['private_url_index'] = reverse_tournament('privateurls-person-index', self.tournament,
             kwargs={'url_key': self.object.url_key})
         if self.unavailable_reason is None:
-            submitted = {r.debate_team_id for r in self.rankings}
+            rankings = {r.debate_team_id: r for r in self.rankings}
             round_motions = list(self.round.roundmotion_set.select_related('motion').order_by('seq'))
             kwargs['ranking_round'] = self.round
             kwargs['round_motions'] = round_motions
-            kwargs['team_statuses'] = [{
-                'debate_team_id': dt.id,
-                'label': self.get_team_label(dt, i),
-                'team': dt.team.short_name,
-                'own': dt.id == self.debate_team.id,
-                'submitted': dt.id in submitted,
-            } for i, dt in enumerate(self.debate_teams)]
-            kwargs['locked'] = self.locked
-            own = self.own_ranking
-            kwargs['own_ranking'] = own
-            kwargs['debate_id'] = self.debate.id
-            if self.locked:
-                kwargs['debated_round_motion'] = next(
-                    (rm for rm in round_motions if rm.motion_id == self.rankings[0].debated_motion_id), None)
-                kwargs['coin_toss'] = self.rankings[0].coin_toss
-                rankings = {r.debate_team_id: r for r in self.rankings}
-                kwargs['team_rankings'] = [{
+            locked = self.locked
+            team_statuses = []
+            for i, dt in enumerate(self.debate_teams):
+                own = dt.id == self.debate_team.id
+                ranking = rankings.get(dt.id)
+                team_statuses.append({
+                    'debate_team_id': dt.id,
                     'label': self.get_team_label(dt, i),
                     'team': dt.team.short_name,
-                    'own': dt.id == self.debate_team.id,
-                    'ranking': self.get_ranking_display(rankings[dt.id], round_motions),
-                } for i, dt in enumerate(self.debate_teams) if dt.id in rankings]
-            elif own is not None:
-                kwargs['ranking_display'] = self.get_ranking_display(own, round_motions)
+                    'own': own,
+                    'submitted': ranking is not None,
+                    'ranking': self.get_ranking_display(ranking, round_motions)
+                    if ranking is not None and (own or locked) else None,
+                })
+            kwargs['team_statuses'] = team_statuses
+            kwargs['locked'] = locked
+            kwargs['own_ranking'] = self.own_ranking
+            kwargs['debate_id'] = self.debate.id
+            if locked:
+                kwargs['debated_round_motion'] = next(
+                    (rm for rm in round_motions if rm.motion_id == self.rankings[0].debated_motion_id), None)
+                kwargs['chosen_randomly'] = self.rankings[0].chosen_randomly
         return super().get_context_data(**kwargs)

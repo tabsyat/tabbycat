@@ -77,10 +77,10 @@ def submit_team_ranking(debate_team, preferred_motion, vetoed_motion, submitter=
         rankings = list(TeamMotionRanking.objects.filter(debate_team__debate=debate))
         if len(rankings) == debate.debateteam_set.count():
             motion_ids = list(debate.round.roundmotion_set.order_by('seq').values_list('motion_id', flat=True))
-            motion_id, coin_toss = select_debated_motion(
+            motion_id, chosen_randomly = select_debated_motion(
                 motion_ids, [(v.preferred_motion_id, v.vetoed_motion_id) for v in rankings], rng=rng)
             TeamMotionRanking.objects.filter(debate_team__debate=debate).update(
-                debated_motion_id=motion_id, coin_toss=coin_toss)
+                debated_motion_id=motion_id, chosen_randomly=chosen_randomly)
             ranking.refresh_from_db()
 
         transaction.on_commit(lambda: notify_ranking_change(debate, debate_team.id, ranking.locked))

@@ -31,7 +31,7 @@ class SelectDebatedMotionTests(SimpleTestCase):
     def test_same_veto_same_preference(self):
         self.assertEqual(select_debated_motion(self.motions, [(1, 3), (1, 3)]), (1, False))
 
-    def test_same_veto_different_preferences_is_coin_toss(self):
+    def test_same_veto_different_preferences_is_random(self):
         choices = [(1, 3), (2, 3)]
         self.assertEqual(select_debated_motion(self.motions, choices, rng=FixedChoice(0)), (1, True))
         self.assertEqual(select_debated_motion(self.motions, choices, rng=FixedChoice(1)), (2, True))
@@ -92,20 +92,20 @@ class TeamMotionRankingViewTests(TeamMotionRankingTestMixin, TestCase):
         self.submit(self.aff_speaker, self.m1, self.m3)
         response = self.client.get(self.ranking_url(self.neg_speaker))
         self.assertEqual([t['submitted'] for t in response.context['team_statuses']], [True, False])
+        self.assertEqual([t['ranking'] for t in response.context['team_statuses']], [None, None])
         self.assertFalse(response.context['locked'])
 
         self.submit(self.neg_speaker, self.m2, self.m1)
         rankings = TeamMotionRanking.objects.filter(debate_team__debate=self.debate)
         self.assertEqual(rankings.count(), 2)
-        self.assertTrue(all(v.debated_motion == self.m2 and not v.coin_toss for v in rankings))
+        self.assertTrue(all(v.debated_motion == self.m2 and not v.chosen_randomly for v in rankings))
 
         response = self.client.get(self.ranking_url(self.aff_speaker))
         self.assertEqual([t['submitted'] for t in response.context['team_statuses']], [True, True])
         self.assertTrue(response.context['locked'])
         self.assertEqual(response.context['debated_round_motion'].motion, self.m2)
-        self.assertFalse(response.context['coin_toss'])
-        self.assertNotIn('ranking_display', response.context)
-        rankings = [[item['seq'] for item in tr['ranking']] for tr in response.context['team_rankings']]
+        self.assertFalse(response.context['chosen_randomly'])
+        rankings = [t['ranking'] for t in response.context['team_statuses']]
         self.assertEqual(rankings, [[1, 2, 3], [2, 3, 1]])
 
     def test_team_labels(self):
@@ -149,11 +149,10 @@ class TeamMotionRankingViewTests(TeamMotionRankingTestMixin, TestCase):
 
     def test_current_ranking(self):
         response = self.client.get(self.ranking_url(self.aff_speaker))
-        self.assertNotIn('ranking_display', response.context)
+        self.assertIsNone(response.context['team_statuses'][0]['ranking'])
         self.submit(self.aff_speaker, self.m3, self.m2)
         response = self.client.get(self.ranking_url(self.aff_speaker))
-        ranking = [(item['seq'], str(item['label'])) for item in response.context['ranking_display']]
-        self.assertEqual(ranking, [(3, 'Preferred'), (1, ''), (2, 'Vetoed')])
+        self.assertEqual(response.context['team_statuses'][0]['ranking'], [3, 1, 2])
 
     def test_motions_not_released(self):
         self.round.motions_status = Round.MotionsStatus.NOT_RELEASED
@@ -183,10 +182,10 @@ class TeamMotionRankingViewTests(TeamMotionRankingTestMixin, TestCase):
 
 class SubmitTeamRankingTests(TeamMotionRankingTestMixin, TestCase):
 
-    def test_coin_toss_when_same_veto_different_preferences(self):
+    def test_random_when_same_veto_different_preferences(self):
         submit_team_ranking(self.aff_dt, self.m1, self.m3, rng=FixedChoice(1))
         ranking = submit_team_ranking(self.neg_dt, self.m2, self.m3, rng=FixedChoice(1))
-        self.assertTrue(ranking.coin_toss)
+        self.assertTrue(ranking.chosen_randomly)
         self.assertEqual(ranking.debated_motion, self.m2)
 
     def test_notifies_debate_on_submit(self):

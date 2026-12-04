@@ -95,9 +95,9 @@ Once the draw and the motions of a round are released, each speaker's private UR
 
 - If the teams vetoed different motions, the remaining motion is debated.
 - If both teams vetoed the same motion and preferred the same motion, that motion is debated.
-- If both teams vetoed the same motion but preferred different motions, one of the two is chosen at random (a coin toss).
+- If both teams vetoed the same motion but preferred different motions, one of the two is chosen randomly.
 
-Both teams then see the debated motion (marked "coin toss" if it was chosen at random) and both teams' rankings; adjudicators see the debated motion on their private URL pages. New ballots for that debate, including ballots submitted through adjudicators' private URLs, have the motion and the vetoes filled in; the adjudicator can still change them. Veto statistics continue to count only vetoes recorded on confirmed ballots.
+Both teams then see the debated motion (marked "chosen randomly" if it was) and both teams' rankings; adjudicators see the debated motion on their private URL pages. New ballots for that debate, including ballots submitted through adjudicators' private URLs, have the motion and the vetoes filled in; the adjudicator can still change them. Veto statistics continue to count only vetoes recorded on confirmed ballots.
 
 To reset a debate's rankings (for example after a mistake), delete its rows under **Team motion rankings** in the **Edit Database** area.
 
