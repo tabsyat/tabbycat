@@ -128,10 +128,7 @@
                 <th class="border-top-0" style="width: 1%;">#</th>
                 <th class="border-top-0">{% trans "Motion" %}</th>
                 {% for field in form %}
-                  <th class="border-top-0 border-left text-center align-bottom" style="width: 1%;">
-                    {{ field.label }}<br>
-                    <span class="font-weight-normal">{{ field.help_text }}</span>
-                  </th>
+                  <th class="border-top-0 border-left text-center align-bottom px-3" style="width: 6rem; min-width: 5rem;">{{ field.label }}</th>
                 {% endfor %}
               </tr>
             </thead>
@@ -141,19 +138,21 @@
                   <tr>
                     <td class="align-middle"><span class="badge badge-info">{{ row.rm.seq }}</span></td>
                     <td class="align-middle">
-                      {{ motion.text }}
-                      {% if motion.info_slide %}
-                        <div class="mt-2">
-                          <button type="button" class="btn btn-sm btn-secondary"
-                                  data-toggle="modal" data-target="#info_{{ motion.id }}">
-                            {% trans "View Info Slide" %}
-                          </button>
-                          {% include "motions_info.html" %}
-                        </div>
-                      {% endif %}
+                      <div class="d-flex flex-column flex-md-row align-items-md-center">
+                        <div class="mr-auto pr-md-3">{{ motion.text }}</div>
+                        {% if motion.info_slide %}
+                          <div class="pt-2 pt-md-0 flex-shrink-0">
+                            <button type="button" class="btn btn-sm btn-secondary"
+                                    data-toggle="modal" data-target="#info_{{ motion.id }}">
+                              {% trans "View Info Slide" %}
+                            </button>
+                            {% include "motions_info.html" %}
+                          </div>
+                        {% endif %}
+                      </div>
                     </td>
-                    <td class="align-middle border-left text-center">{{ row.veto.tag }}</td>
-                    <td class="align-middle border-left text-center">{{ row.prefer.tag }}</td>
+                    <td class="align-middle border-left text-center px-3">{{ row.veto.tag }}</td>
+                    <td class="align-middle border-left text-center px-3">{{ row.prefer.tag }}</td>
                   </tr>
                 {% endwith %}
               {% endfor %}
