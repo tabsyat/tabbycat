@@ -420,7 +420,9 @@ class TeamMotionRankingView(SingleObjectByRandomisedUrlMixin, PersonalizablePubl
         seqs = {rm.motion_id: rm.seq for rm in round_motions}
         middle = [rm.seq for rm in round_motions
                   if rm.motion_id not in (ranking.preferred_motion_id, ranking.vetoed_motion_id)]
-        return [seqs.get(ranking.preferred_motion_id)] + middle + [seqs.get(ranking.vetoed_motion_id)]
+        return ([{'seq': seqs.get(ranking.preferred_motion_id), 'label': _("Preferred")}] +
+                [{'seq': seq, 'label': ''} for seq in middle] +
+                [{'seq': seqs.get(ranking.vetoed_motion_id), 'label': _("Vetoed")}])
 
     def get_context_data(self, **kwargs):
         kwargs['team'] = self.object.team

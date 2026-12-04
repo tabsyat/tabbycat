@@ -44,11 +44,14 @@
               </span>
             </div>
             {% if status.ranking %}
-              <div class="d-flex align-items-center w-100 mt-2 mt-md-0 ranking-line">
+              <div class="d-flex align-items-start w-100 mt-2 mt-md-0 ranking-line">
                 <span class="text-muted mr-2">{% if locked %}{% trans "Ranking:" %}{% else %}{% trans "Current ranking:" %}{% endif %}</span>
-                {% for seq in status.ranking %}
-                  {% if not forloop.first %}<span class="text-muted mx-2">&gt;</span>{% endif %}
-                  <span class="badge badge-info" style="font-size: 1rem;">{{ seq }}</span>
+                {% for item in status.ranking %}
+                  {% if not forloop.first %}<span class="text-muted mx-1">&gt;</span>{% endif %}
+                  <div class="text-center" style="min-width: 4rem;">
+                    <span class="badge badge-info" style="font-size: 1rem;">{{ item.seq }}</span>
+                    {% if item.label %}<div class="small text-muted">({{ item.label }})</div>{% endif %}
+                  </div>
                 {% endfor %}
               </div>
             {% endif %}

@@ -105,7 +105,7 @@ class TeamMotionRankingViewTests(TeamMotionRankingTestMixin, TestCase):
         self.assertTrue(response.context['locked'])
         self.assertEqual(response.context['debated_round_motion'].motion, self.m2)
         self.assertFalse(response.context['chosen_randomly'])
-        rankings = [t['ranking'] for t in response.context['team_statuses']]
+        rankings = [[item['seq'] for item in t['ranking']] for t in response.context['team_statuses']]
         self.assertEqual(rankings, [[1, 2, 3], [2, 3, 1]])
 
     def test_team_labels(self):
@@ -152,7 +152,8 @@ class TeamMotionRankingViewTests(TeamMotionRankingTestMixin, TestCase):
         self.assertIsNone(response.context['team_statuses'][0]['ranking'])
         self.submit(self.aff_speaker, self.m3, self.m2)
         response = self.client.get(self.ranking_url(self.aff_speaker))
-        self.assertEqual(response.context['team_statuses'][0]['ranking'], [3, 1, 2])
+        ranking = [(item['seq'], str(item['label'])) for item in response.context['team_statuses'][0]['ranking']]
+        self.assertEqual(ranking, [(3, 'Preferred'), (1, ''), (2, 'Vetoed')])
 
     def test_motions_not_released(self):
         self.round.motions_status = Round.MotionsStatus.NOT_RELEASED
