@@ -401,7 +401,7 @@ class TeamMotionVetoView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicT
             roundmotion__round=self.round).order_by('roundmotion__seq')
         own = self.own_veto
         if own is not None:
-            kwargs['initial'] = {'preferred_motion': own.preferred_motion, 'vetoed_motion': own.vetoed_motion}
+            kwargs['initial'] = {'preferred_motion': [own.preferred_motion], 'vetoed_motion': [own.vetoed_motion]}
         return kwargs
 
     def form_valid(self, form):
@@ -426,7 +426,9 @@ class TeamMotionVetoView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicT
         if self.unavailable_reason is None:
             submitted = {v.debate_team_id for v in self.vetoes}
             kwargs['veto_round'] = self.round
-            kwargs['round_motions'] = self.round.roundmotion_set.select_related('motion').order_by('seq')
+            round_motions = list(self.round.roundmotion_set.select_related('motion').order_by('seq'))
+            seqs = {rm.motion_id: rm.seq for rm in round_motions}
+            kwargs['round_motions'] = round_motions
             kwargs['team_statuses'] = [{
                 'label': self.get_team_label(dt, i),
                 'team': dt.team.short_name,
@@ -435,14 +437,21 @@ class TeamMotionVetoView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicT
             } for i, dt in enumerate(self.debate_teams)]
             kwargs['own_veto'] = self.own_veto
             kwargs['locked'] = self.locked
-            if self.locked:
+            if not self.locked:
+                form = kwargs.setdefault('form', self.get_form())
+                kwargs['motion_rows'] = [{'rm': rm, 'veto': veto, 'prefer': prefer} for rm, veto, prefer in
+                    zip(round_motions, form['vetoed_motion'], form['preferred_motion'])]
+            else:
                 labels = {dt.id: self.get_team_label(dt, i) for i, dt in enumerate(self.debate_teams)}
                 kwargs['debated_motion'] = self.vetoes[0].debated_motion
+                kwargs['debated_seq'] = seqs.get(self.vetoes[0].debated_motion_id)
                 kwargs['coin_toss'] = self.vetoes[0].coin_toss
                 kwargs['team_vetoes'] = [{
                     'label': labels[v.debate_team_id],
                     'team': v.debate_team.team.short_name,
                     'preferred': v.preferred_motion,
+                    'preferred_seq': seqs.get(v.preferred_motion_id),
                     'vetoed': v.vetoed_motion,
+                    'vetoed_seq': seqs.get(v.vetoed_motion_id),
                 } for v in sorted(self.vetoes, key=lambda v: v.debate_team.side)]
         return super().get_context_data(**kwargs)

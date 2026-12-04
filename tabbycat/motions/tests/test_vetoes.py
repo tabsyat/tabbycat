@@ -143,6 +143,14 @@ class TeamMotionVetoViewTests(TeamMotionVetoTestMixin, TestCase):
         self.assertTrue(response.context['form'].errors)
         self.assertFalse(TeamMotionVeto.objects.exists())
 
+    def test_must_tick_exactly_one_of_each(self):
+        response = self.client.post(self.veto_url(self.aff_speaker),
+            {'vetoed_motion': [self.m2.id, self.m3.id], 'preferred_motion': self.m1.id})
+        self.assertIn('vetoed_motion', response.context['form'].errors)
+        response = self.client.post(self.veto_url(self.aff_speaker), {'vetoed_motion': self.m3.id})
+        self.assertIn('preferred_motion', response.context['form'].errors)
+        self.assertFalse(TeamMotionVeto.objects.exists())
+
     def test_motions_not_released(self):
         self.round.motions_status = Round.MotionsStatus.NOT_RELEASED
         self.round.save()

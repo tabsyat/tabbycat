@@ -5,24 +5,29 @@ from django.utils.translation import gettext_lazy
 from .models import Motion
 
 
-class MotionRadioChoiceField(forms.ModelChoiceField):
-    widget = forms.RadioSelect
+class SingleMotionCheckboxField(forms.ModelMultipleChoiceField):
+    widget = forms.CheckboxSelectMultiple(attrs={'class': 'form-check-input position-static m-0'})
 
-    def label_from_instance(self, obj):
-        return obj.text
+    def clean(self, value):
+        motions = super().clean(value)
+        if len(motions) != 1:
+            raise forms.ValidationError(self.error_messages['required'], code='required')
+        return motions[0]
 
 
 class TeamMotionVetoForm(forms.Form):
 
-    vetoed_motion = MotionRadioChoiceField(queryset=Motion.objects.none(), empty_label=None,
-        label=gettext_lazy("Vetoed motion (your last choice)"))
-    preferred_motion = MotionRadioChoiceField(queryset=Motion.objects.none(), empty_label=None,
-        label=gettext_lazy("Preferred motion (your first choice)"))
+    vetoed_motion = SingleMotionCheckboxField(queryset=Motion.objects.none(),
+        label=gettext_lazy("Veto (your last choice)"),
+        error_messages={'required': gettext_lazy("Tick exactly one motion to veto.")})
+    preferred_motion = SingleMotionCheckboxField(queryset=Motion.objects.none(),
+        label=gettext_lazy("Prefer (your first choice)"),
+        error_messages={'required': gettext_lazy("Tick exactly one motion to prefer.")})
 
     def __init__(self, motions, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['preferred_motion'].queryset = motions
         self.fields['vetoed_motion'].queryset = motions
+        self.fields['preferred_motion'].queryset = motions
 
     def clean(self):
         cleaned_data = super().clean()

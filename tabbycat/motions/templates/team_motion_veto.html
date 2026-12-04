@@ -13,34 +13,18 @@
   </a>
 {% endblock %}
 
+{% block page-alerts %}
+  {% if not unavailable_reason and not locked %}
+    {% trans "This page doesn't update by itself. Refresh it to see whether the other team has submitted." as p1 %}
+    {% include "components/explainer-card.html" with type="warning" %}
+  {% endif %}
+{% endblock %}
+
 {% block content %}
 
   {% if unavailable_reason %}
     {% include "components/alert.html" with type="info" message=unavailable_reason %}
   {% else %}
-
-    <div class="card mb-3">
-      <div class="list-group list-group-flush">
-        {% include "components/form-title.html" with title=veto_round.name %}
-        {% for r_motion in round_motions %}
-          {% with motion=r_motion.motion %}
-            <li class="list-group-item d-flex flex-column flex-md-row align-items-md-center">
-              <div class="badge badge-info mr-3 d-none d-md-block">{{ r_motion.seq }}</div>
-              <div class="mr-auto pr-3 lead">{{ motion.text }}</div>
-              {% if motion.info_slide %}
-                <div class="pt-md-0 pt-2">
-                  <button type="button" class="btn btn-sm btn-secondary btn-block"
-                          data-toggle="modal" data-target="#info_{{ motion.id }}">
-                    {% trans "View Info Slide" %}
-                  </button>
-                  {% include "motions_info.html" %}
-                </div>
-              {% endif %}
-            </li>
-          {% endwith %}
-        {% endfor %}
-      </div>
-    </div>
 
     <div class="card mb-3">
       <div class="card-body text-center pb-1 row">
@@ -63,7 +47,7 @@
           {% if own_veto %}
             {% trans "Your team has submitted. You can still change your choice until the other team submits; nothing is shown to either team until then." %}
           {% else %}
-            {% trans "Choose the motion your team most wants to debate and the one it wants to veto. Nothing is shown to either team until both teams have submitted." %}
+            {% trans "Tick the motion your team wants to veto and the one it most wants to debate. Nothing is shown to either team until both teams have submitted." %}
           {% endif %}
         </div>
       {% endif %}
@@ -71,11 +55,36 @@
 
     {% if locked %}
 
+      <div class="card mb-3">
+        <div class="list-group list-group-flush">
+          {% for r_motion in round_motions %}
+            {% with motion=r_motion.motion %}
+              <li class="list-group-item d-flex flex-column flex-md-row align-items-md-center">
+                <div class="badge badge-info mr-3 d-none d-md-block">{{ r_motion.seq }}</div>
+                <div class="mr-auto pr-3 lead">{{ motion.text }}</div>
+                {% if motion.info_slide %}
+                  <div class="pt-md-0 pt-2">
+                    <button type="button" class="btn btn-sm btn-secondary btn-block"
+                            data-toggle="modal" data-target="#info_{{ motion.id }}">
+                      {% trans "View Info Slide" %}
+                    </button>
+                    {% include "motions_info.html" %}
+                  </div>
+                {% endif %}
+              </li>
+            {% endwith %}
+          {% endfor %}
+        </div>
+      </div>
+
       <div class="card mb-3 border-success">
         <div class="list-group list-group-flush">
           <div class="list-group-item">
             <h6 class="text-muted mb-1">{% trans "Debated motion" %}</h6>
-            <p class="lead mb-0">{{ debated_motion.text }}</p>
+            <div class="d-flex align-items-center">
+              <div class="badge badge-info mr-3">{{ debated_seq }}</div>
+              <div class="lead">{{ debated_motion.text }}</div>
+            </div>
             {% if coin_toss %}
               <p class="mb-0 mt-2 text-muted">
                 {% trans "Both teams vetoed the same motion and preferred different motions, so this motion was chosen by coin toss." %}
@@ -85,12 +94,16 @@
           {% for tv in team_vetoes %}
             <div class="list-group-item">
               <strong>{{ tv.label }}</strong> ({{ tv.team }})
-              <dl class="row mb-0 mt-1">
-                <dt class="col-sm-2 font-weight-normal text-muted">{% trans "Preferred" %}</dt>
-                <dd class="col-sm-10 mb-1">{{ tv.preferred.text }}</dd>
-                <dt class="col-sm-2 font-weight-normal text-muted">{% trans "Vetoed" %}</dt>
-                <dd class="col-sm-10 mb-0">{{ tv.vetoed.text }}</dd>
-              </dl>
+              <div class="d-flex align-items-center mt-2">
+                <span class="text-muted small text-uppercase mr-3" style="width: 5rem;">{% trans "Vetoed" %}</span>
+                <div class="badge badge-info mr-3">{{ tv.vetoed_seq }}</div>
+                <div>{{ tv.vetoed.text }}</div>
+              </div>
+              <div class="d-flex align-items-center mt-1">
+                <span class="text-muted small text-uppercase mr-3" style="width: 5rem;">{% trans "Preferred" %}</span>
+                <div class="badge badge-info mr-3">{{ tv.preferred_seq }}</div>
+                <div>{{ tv.preferred.text }}</div>
+              </div>
             </div>
           {% endfor %}
         </div>
@@ -100,32 +113,40 @@
 
       <form method="POST">
         {% csrf_token %}
+
+        {% if form.errors %}
+          <div class="alert alert-danger">
+            {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+            {% for field in form %}{% for error in field.errors %}<div>{{ error }}</div>{% endfor %}{% endfor %}
+          </div>
+        {% endif %}
+
         <div class="card">
           <div class="list-group list-group-flush">
-            <div class="list-group-item pb-3">
-
-              {% if form.non_field_errors %}
-                {% include "components/form-errors.html" with errors=form.non_field_errors %}
-              {% endif %}
-
-              {% for field in form %}
-                <fieldset class="form-group">
-                  <legend class="col-form-label font-weight-bold">{{ field.label }}</legend>
-                  <div class="btn-group-toggle" data-toggle="buttons">
-                    {% for radio in field %}
-                      <label class="btn btn-block text-left text-wrap mb-2 {% if field.name == 'vetoed_motion' %}btn-outline-danger{% else %}btn-outline-success{% endif %}{% if radio.data.selected %} active{% endif %}">
-                        <input type="radio" id="{{ radio.id_for_label }}" name="{{ radio.data.name }}"
-                               value="{{ radio.data.value }}" autocomplete="off"
-                               {% if radio.data.selected %}checked{% endif %} required>
-                        {{ radio.choice_label }}
-                      </label>
-                    {% endfor %}
-                  </div>
-                  {% if field.errors %}{{ field.errors }}{% endif %}
-                </fieldset>
-              {% endfor %}
-
+            <div class="list-group-item d-flex align-items-end font-weight-bold small text-uppercase text-secondary">
+              <div class="mr-auto">{% trans "Motion" %}</div>
+              <div class="text-center" style="width: 6rem;">{{ form.vetoed_motion.label }}</div>
+              <div class="text-center" style="width: 6rem;">{{ form.preferred_motion.label }}</div>
             </div>
+            {% for row in motion_rows %}
+              {% with motion=row.rm.motion %}
+                <div class="list-group-item d-flex align-items-center">
+                  <div class="badge badge-info mr-3">{{ row.rm.seq }}</div>
+                  <div class="mr-auto pr-3">
+                    <span class="lead">{{ motion.text }}</span>
+                    {% if motion.info_slide %}
+                      <button type="button" class="btn btn-sm btn-secondary ml-2"
+                              data-toggle="modal" data-target="#info_{{ motion.id }}">
+                        {% trans "View Info Slide" %}
+                      </button>
+                      {% include "motions_info.html" %}
+                    {% endif %}
+                  </div>
+                  <div class="text-center" style="width: 6rem;">{{ row.veto.tag }}</div>
+                  <div class="text-center" style="width: 6rem;">{{ row.prefer.tag }}</div>
+                </div>
+              {% endwith %}
+            {% endfor %}
             {% if own_veto %}
               {% trans "Update Veto" as title %}
             {% else %}
