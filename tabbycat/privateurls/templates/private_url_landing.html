@@ -83,6 +83,16 @@
       {% endfor %}
     {% endif %}
 
+    {% if team_ranking_url %}
+      {% if team_ranking_locked %}
+        {% blocktrans trimmed with round=team_ranking_round.name asvar text %}View Motion Rankings for {{ round }}{% endblocktrans %}
+        {% include "components/item-action.html" with url=team_ranking_url icon="eye" %}
+      {% else %}
+        {% blocktrans trimmed with round=team_ranking_round.name asvar text %}Submit Motion Ranking for {{ round }}{% endblocktrans %}
+        {% include "components/item-action.html" with url=team_ranking_url %}
+      {% endif %}
+    {% endif %}
+
     {% if pref.participant_feedback == 'private-urls' %}
         {% if not object.adjudicator and pref.feedback_from_teams != 'no-one' or object.adjudicator and pref.feedback_paths != 'no-adjs' %}
           {% trans "Submit Feedback" as text %}

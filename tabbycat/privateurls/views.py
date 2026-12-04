@@ -11,6 +11,9 @@ from django.utils.translation import ngettext
 
 from checkins.models import PersonIdentifier
 from checkins.utils import get_unexpired_checkins
+from draw.models import DebateTeam
+from motions.models import Motion, TeamMotionRanking
+from motions.rankings import team_rankings_enabled
 from notifications.models import BulkNotification, SentMessage
 from notifications.views import RoleColumnMixin, TournamentTemplateEmailCreateView
 from participants.models import Adjudicator, Person, Speaker, SpeakerCategory
@@ -215,6 +218,35 @@ class PersonIndexView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicTour
         else:
             return TeamDebateTable.get_table(self, self.object.speaker.team)
 
+    @staticmethod
+    def add_team_ranking_motions(allocations) -> None:
+        if not allocations:
+            return
+        debates = [allocation.debate for allocation in allocations]
+        rankings = TeamMotionRanking.objects.filter(
+            debate_team__debate__in=debates, debated_motion__isnull=False,
+        ).values_list('debate_team__debate_id', 'debated_motion_id')
+        motion_ids = {debate_id: motion_id for debate_id, motion_id in rankings}
+        motions = Motion.objects.in_bulk(set(motion_ids.values()))
+        for debate in debates:
+            debate.team_ranking_motion = motions.get(motion_ids.get(debate.id))
+
+    def get_team_ranking_context(self, team) -> Dict[str, Any]:
+        rounds = self.tournament.current_rounds or [self.tournament.current_round]
+        debate_team = DebateTeam.objects.filter(team=team, debate__round__in=rounds).select_related(
+            'debate__round').order_by('debate__round__seq').first()
+        if debate_team is None or not debate_team.debate.round.motions_released or \
+                not debate_team.debate.round.draw_released_for_public:
+            return {}
+        debate = debate_team.debate
+        return {
+            'team_ranking_url': reverse_tournament('motions-team-ranking', self.tournament,
+                kwargs={'url_key': self.object.url_key}),
+            'team_ranking_round': debate.round,
+            'team_ranking_locked': TeamMotionRanking.objects.filter(
+                debate_team__debate=debate, debated_motion__isnull=False).exists(),
+        }
+
     def get_context_data(self, **kwargs) -> Dict[str, Any]:
         self.object = self.get_object()
         t = self.tournament
@@ -245,10 +277,16 @@ class PersonIndexView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicTour
                 Round.Status.RELEASED,
             ]
 
+            if team_rankings_enabled(t):
+                kwargs.update(self.get_team_ranking_context(team))
+
             if invitation := team.invitation_set.first():
                 kwargs['speaker_invite_link'] = self.request.build_absolute_uri(
                     reverse_tournament('reg-create-speaker', self.tournament, kwargs={'pk': team.pk}) + '?key=' + invitation.url_key,
                 )
+
+        if team_rankings_enabled(t):
+            self.add_team_ranking_motions(kwargs.get('debateadjudications') or kwargs.get('debateteams'))
 
         kwargs['draw_released'] = draw_released
         kwargs['feedback_pref'] = t.pref('participant_feedback') == 'private-urls'

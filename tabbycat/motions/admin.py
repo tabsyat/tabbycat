@@ -2,7 +2,7 @@ from django.contrib import admin
 
 from utils.admin import ModelAdmin, TabbycatModelAdminFieldsMixin
 
-from .models import DebateTeamMotionPreference, Motion, RoundMotion
+from .models import DebateTeamMotionPreference, Motion, RoundMotion, TeamMotionRanking
 
 
 # ==============================================================================
@@ -20,6 +20,13 @@ class DebateTeamMotionPreferenceAdmin(TabbycatModelAdminFieldsMixin, ModelAdmin)
     list_display = ('ballot_submission', 'get_confirmed', 'get_team',
                     'get_team_side', 'preference', 'get_motion_ref')
     search_fields = ('motion__reference',)
+
+
+@admin.register(TeamMotionRanking)
+class TeamMotionRankingAdmin(TabbycatModelAdminFieldsMixin, ModelAdmin):
+    list_display = ('debate_team', 'preferred_motion', 'vetoed_motion', 'debated_motion', 'coin_toss', 'submitter', 'timestamp')
+    list_filter = ('debate_team__debate__round',)
+    raw_id_fields = ('debate_team', 'submitter')
 
 
 @admin.register(RoundMotion)

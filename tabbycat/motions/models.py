@@ -69,6 +69,39 @@ class DebateTeamMotionPreference(models.Model):
         return self._roundmotion
 
 
+class TeamMotionRanking(models.Model):
+    """A team's motion ranking (preferred and vetoed motion), submitted through a private URL."""
+
+    debate_team = models.OneToOneField('draw.DebateTeam', models.CASCADE,
+        related_name='team_motion_ranking',
+        verbose_name=_("debate team"))
+    preferred_motion = models.ForeignKey(Motion, models.CASCADE, related_name='+',
+        verbose_name=_("preferred motion"))
+    vetoed_motion = models.ForeignKey(Motion, models.CASCADE, related_name='+',
+        verbose_name=_("vetoed motion"))
+    submitter = models.ForeignKey('participants.Speaker', models.SET_NULL, blank=True, null=True,
+        verbose_name=_("submitter"))
+    timestamp = models.DateTimeField(auto_now=True,
+        verbose_name=_("timestamp"))
+
+    debated_motion = models.ForeignKey(Motion, models.SET_NULL, blank=True, null=True, related_name='+',
+        verbose_name=_("debated motion"))
+    coin_toss = models.BooleanField(default=False,
+        verbose_name=_("chosen by coin toss"),
+        help_text=_("Both teams vetoed the same motion and preferred different ones, so the debated motion was chosen at random"))
+
+    class Meta:
+        verbose_name = _("team motion ranking")
+        verbose_name_plural = _("team motion rankings")
+
+    def __str__(self):
+        return "%s: prefers %s, vetoes %s" % (self.debate_team, self.preferred_motion.reference, self.vetoed_motion.reference)
+
+    @property
+    def locked(self):
+        return self.debated_motion_id is not None
+
+
 class RoundMotion(models.Model):
     """Represents the relation between rounds and motions"""
 

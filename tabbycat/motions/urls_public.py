@@ -15,4 +15,8 @@ urlpatterns = [
             views.PublicGlobalMotionStatisticsView.as_view(),
             name='motions-global-public-statistics'),
     ])),
+
+    path('ranking/<slug:url_key>/',
+        views.TeamMotionRankingView.as_view(),
+        name='motions-team-ranking'),
 ]

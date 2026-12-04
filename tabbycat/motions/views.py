@@ -3,27 +3,34 @@ import json
 from django.conf import settings
 from django.contrib import messages
 from django.db.models import OuterRef, Prefetch, Q, Subquery
+from django.http import HttpResponseRedirect
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext, override
 from django.views.generic.base import TemplateView
+from django.views.generic.edit import FormView
 from django_summernote.widgets import SummernoteWidget
 
 from actionlog.mixins import LogActionMixin
 from actionlog.models import ActionLogEntry
+from draw.models import DebateTeam
 from notifications.models import BulkNotification, ParticipantWebPushDevice
 from notifications.views import RoleColumnMixin, RoundTemplateEmailCreateView
 from participants.models import Speaker
 from results.models import BallotSubmission
 from tournaments.mixins import (CurrentRoundMixin, OptionalAssistantTournamentPageMixin,
-                                PublicTournamentPageMixin, RoundMixin, TournamentMixin)
+                                PersonalizablePublicTournamentPageMixin, PublicTournamentPageMixin, RoundMixin,
+                                SingleObjectByRandomisedUrlMixin, TournamentMixin)
 from tournaments.models import Round
+from tournaments.utils import get_side_name
 from users.permissions import Permission
 from utils.misc import redirect_round, reverse_tournament
 from utils.mixins import AdministratorMixin
 from utils.views import ModelFormSetView, PostOnlyRedirectView
 
-from .models import Motion, RoundMotion
+from .forms import TeamMotionRankingForm
+from .models import Motion, RoundMotion, TeamMotionRanking
+from .rankings import get_ranking_unavailable_reason, RankingsLockedError, submit_team_ranking, team_rankings_enabled
 from .statistics import MotionBPStatsCalculator, MotionTwoTeamStatsCalculator, RoundMotionBPStatsCalculator, RoundMotionTwoTeamStatsCalculator
 
 
@@ -322,3 +329,123 @@ class PublicRoundMotionStatisticsView(BasePublicMotionStatisticsView, RoundMotio
 
 class PublicGlobalMotionStatisticsView(BasePublicMotionStatisticsView, GlobalMotionStatisticsView):
     pass
+
+
+class TeamMotionRankingView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicTournamentPageMixin, FormView):
+    template_name = 'team_motion_ranking.html'
+    page_title = gettext_lazy("Motion Rankings")
+    page_emoji = '🔢'
+    model = Speaker
+    tournament_field_name = 'team__tournament'
+
+    def is_page_enabled(self, tournament):
+        return team_rankings_enabled(tournament)
+
+    def populate_objects(self):
+        self.object = self.get_object()
+        rounds = self.tournament.current_rounds or [self.tournament.current_round]
+        self.debate_team = DebateTeam.objects.filter(
+            team=self.object.team, debate__round__in=rounds,
+        ).select_related('debate__round').order_by('debate__round__seq').first()
+
+        self.rankings = []
+        if self.debate_team is None:
+            self.unavailable_reason = _("It looks like your team doesn't have a debate this round.")
+            return
+        self.debate = self.debate_team.debate
+        self.round = self.debate.round
+        self.debate_teams = list(self.debate.debateteam_set.select_related('team').order_by('side'))
+        self.unavailable_reason = get_ranking_unavailable_reason(self.debate)
+        if self.unavailable_reason is None:
+            self.rankings = list(TeamMotionRanking.objects.filter(debate_team__debate=self.debate))
+
+    def get_team_label(self, debate_team, index):
+        if self.debate.sides_confirmed:
+            return get_side_name(self.tournament, debate_team.side, 'full').title()
+        return _("Team %(number)d") % {'number': index + 1}
+
+    @property
+    def own_ranking(self):
+        return next((r for r in self.rankings if r.debate_team_id == self.debate_team.id), None)
+
+    @property
+    def locked(self):
+        return any(r.locked for r in self.rankings)
+
+    def get(self, request, *args, **kwargs):
+        self.populate_objects()
+        return super().get(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        self.populate_objects()
+        if self.unavailable_reason is not None:
+            messages.error(request, self.unavailable_reason)
+            return HttpResponseRedirect(self.get_success_url())
+        if self.locked:
+            messages.error(request, _("Both teams have already submitted, so the rankings can no longer be changed."))
+            return HttpResponseRedirect(self.get_success_url())
+        return super().post(request, *args, **kwargs)
+
+    def get_form(self, form_class=None):
+        if self.unavailable_reason is not None or self.locked:
+            return None
+        return super().get_form(form_class)
+
+    def get_form_class(self):
+        return TeamMotionRankingForm
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['round_motions'] = self.round.roundmotion_set.select_related('motion').order_by('seq')
+        own = self.own_ranking
+        if own is not None:
+            kwargs['initial'] = {'preferred_motion': own.preferred_motion_id, 'vetoed_motion': own.vetoed_motion_id}
+        return kwargs
+
+    def form_valid(self, form):
+        try:
+            submit_team_ranking(self.debate_team, form.cleaned_data['preferred_motion'].motion,
+                form.cleaned_data['vetoed_motion'].motion, submitter=self.object)
+        except RankingsLockedError:
+            messages.error(self.request, _("The other team submitted first and the rankings are now locked."))
+        else:
+            messages.success(self.request, _("Thanks, %(name)s! Your team's motion ranking has been recorded.") % {
+                'name': self.object.name})
+        return HttpResponseRedirect(self.get_success_url())
+
+    def get_success_url(self):
+        return reverse_tournament('motions-team-ranking', self.tournament, kwargs={'url_key': self.object.url_key})
+
+    def get_ranking_display(self, ranking, round_motions):
+        middle = [rm.seq for rm in round_motions
+                  if rm.motion_id not in (ranking.preferred_motion_id, ranking.vetoed_motion_id)]
+        seqs = {rm.motion_id: rm.seq for rm in round_motions}
+        return ([{'seq': seqs.get(ranking.preferred_motion_id), 'label': _("Preferred")}] +
+                [{'seq': seq, 'label': ''} for seq in middle] +
+                [{'seq': seqs.get(ranking.vetoed_motion_id), 'label': _("Vetoed")}])
+
+    def get_context_data(self, **kwargs):
+        kwargs['team'] = self.object.team
+        kwargs['unavailable_reason'] = self.unavailable_reason
+        kwargs['private_url_index'] = reverse_tournament('privateurls-person-index', self.tournament,
+            kwargs={'url_key': self.object.url_key})
+        if self.unavailable_reason is None:
+            submitted = {r.debate_team_id for r in self.rankings}
+            round_motions = list(self.round.roundmotion_set.select_related('motion').order_by('seq'))
+            kwargs['ranking_round'] = self.round
+            kwargs['round_motions'] = round_motions
+            kwargs['team_statuses'] = [{
+                'label': self.get_team_label(dt, i),
+                'team': dt.team.short_name,
+                'own': dt.id == self.debate_team.id,
+                'submitted': dt.id in submitted,
+            } for i, dt in enumerate(self.debate_teams)]
+            kwargs['locked'] = self.locked
+            own = self.own_ranking
+            kwargs['own_ranking'] = own
+            if self.locked:
+                kwargs['debated_round_motion'] = next(
+                    (rm for rm in round_motions if rm.motion_id == self.rankings[0].debated_motion_id), None)
+            elif own is not None:
+                kwargs['ranking_display'] = self.get_ranking_display(own, round_motions)
+        return super().get_context_data(**kwargs)

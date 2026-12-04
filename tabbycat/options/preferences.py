@@ -1680,6 +1680,17 @@ class MotionVetoes(BooleanPreference):
 
 
 @tournament_preferences_registry.register
+class TeamMotionRankings(BooleanPreference):
+    help_text = _("Lets teams rank the motions (a preferred and a vetoed motion) on their private URL page once motions are released. "
+                  "Rankings are hidden until both teams submit, then the debated motion is shown and filled into ballots. "
+                  "Needs motions and motion vetoes enabled, two teams per debate and at least three motions per round.")
+    verbose_name = _("Teams submit motion rankings through private URLs")
+    section = motions
+    name = 'team_motion_rankings'
+    default = False
+
+
+@tournament_preferences_registry.register
 class ShowMotionsInResults(BooleanPreference):
     help_text = _("If showing results to public, show which motions were selected in the record")
     verbose_name = _("Show motions in results")
