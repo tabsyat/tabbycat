@@ -86,6 +86,21 @@ These URLs can then be distributed to each person in a number of ways. There are
   - You can delete the current set of URLs by running this command in a shell on your server (replacing TOURNAMENT_SLUG with the appropriate value):
     ``python manage.py privateurls delete --tournament TOURNAMENT_SLUG``
 
+Motion vetoes from teams
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+In two-team formats with several motions per round (such as Asian Parliamentary), teams can choose their motion veto on their private URL page instead of meeting the other team and the chair in person. Enable **Teams submit motion vetoes through private URLs** in the **Motions** section of the tournament's **Configuration**; **Motion vetoes** must also be enabled, and each round needs at least three motions.
+
+Once the draw and the motions of a round are released, each speaker's private URL page shows a link to submit their team's veto. Either speaker can pick the motion their team prefers and the motion it vetoes, and change it until the other team submits. Neither team sees anything except how many teams have submitted (0/2, 1/2) until both teams have. The second submission locks the vetoes and decides the debated motion:
+
+- If the teams vetoed different motions, the remaining motion is debated.
+- If both teams vetoed the same motion and preferred the same motion, that motion is debated.
+- If both teams vetoed the same motion but preferred different motions, one of the two is chosen at random (a coin toss).
+
+Both teams then see the debated motion and each team's choices. New ballots for that debate, including ballots submitted through adjudicators' private URLs, have the motion and the vetoes filled in; the adjudicator can still change them. Veto statistics continue to count only vetoes recorded on confirmed ballots.
+
+To reset a debate's vetoes (for example after a mistake), delete its rows under **Team motion vetoes** in the **Edit Database** area.
+
 
 Public URLs
 -----------

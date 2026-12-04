@@ -13,6 +13,7 @@ from django.utils.translation import ngettext
 from draw.models import Debate, DebateTeam
 from draw.types import DebateSide
 from motions.models import RoundMotion
+from motions.vetoes import get_locked_team_vetoes, team_vetoes_enabled
 from options.utils import use_team_code_names_data_entry
 from participants.models import Speaker, Team
 from participants.templatetags.team_name_for_data_entry import team_name_for_data_entry
@@ -407,7 +408,25 @@ class BaseBallotSetForm(BaseResultForm):
 
             initial.update(self.initial_from_result(self.result))
 
+        elif self.using_vetoes and team_vetoes_enabled(self.tournament):
+            self.initial_from_team_vetoes(initial)
+
         return initial
+
+    def initial_from_team_vetoes(self, initial):
+        """For a new ballot, fills in the debated motion and the vetoes that the
+        teams submitted through their private URLs, once both have submitted."""
+        team_vetoes = get_locked_team_vetoes(self.debate)
+        if not team_vetoes:
+            return
+        round_motions = {rm.motion_id: rm for rm in self.motions}
+        if self.using_motions and not initial.get('motion'):
+            debated_motion_id = next(iter(team_vetoes.values())).debated_motion_id
+            if debated_motion_id in round_motions:
+                initial['motion'] = round_motions[debated_motion_id]
+        for side, team_veto in team_vetoes.items():
+            if side in self.sides and team_veto.vetoed_motion_id in round_motions:
+                initial[self._fieldname_motion_veto(side)] = round_motions[team_veto.vetoed_motion_id]
 
     def set_tab_indices(self):
         """Sets all the tab indices in the form."""

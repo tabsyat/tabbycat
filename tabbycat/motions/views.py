@@ -3,28 +3,35 @@ import json
 from django.conf import settings
 from django.contrib import messages
 from django.db.models import OuterRef, Prefetch, Q, Subquery
+from django.http import HttpResponseRedirect
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext, override
 from django.views.generic.base import TemplateView
+from django.views.generic.edit import FormView
 from django_summernote.widgets import SummernoteWidget
 
 from actionlog.mixins import LogActionMixin
 from actionlog.models import ActionLogEntry
+from draw.models import DebateTeam
 from notifications.models import BulkNotification, ParticipantWebPushDevice
 from notifications.views import RoleColumnMixin, RoundTemplateEmailCreateView
 from participants.models import Speaker
 from results.models import BallotSubmission
 from tournaments.mixins import (CurrentRoundMixin, OptionalAssistantTournamentPageMixin,
-                                PublicTournamentPageMixin, RoundMixin, TournamentMixin)
+                                PersonalizablePublicTournamentPageMixin, PublicTournamentPageMixin, RoundMixin,
+                                SingleObjectByRandomisedUrlMixin, TournamentMixin)
 from tournaments.models import Round
+from tournaments.utils import get_side_name
 from users.permissions import Permission
 from utils.misc import redirect_round, reverse_tournament
 from utils.mixins import AdministratorMixin
 from utils.views import ModelFormSetView, PostOnlyRedirectView
 
-from .models import Motion, RoundMotion
+from .forms import TeamMotionVetoForm
+from .models import Motion, RoundMotion, TeamMotionVeto
 from .statistics import MotionBPStatsCalculator, MotionTwoTeamStatsCalculator, RoundMotionBPStatsCalculator, RoundMotionTwoTeamStatsCalculator
+from .vetoes import get_veto_unavailable_reason, submit_team_veto, team_vetoes_enabled, VetoesLockedError
 
 
 class PublicMotionsView(PublicTournamentPageMixin, TemplateView):
@@ -322,3 +329,112 @@ class PublicRoundMotionStatisticsView(BasePublicMotionStatisticsView, RoundMotio
 
 class PublicGlobalMotionStatisticsView(BasePublicMotionStatisticsView, GlobalMotionStatisticsView):
     pass
+
+
+class TeamMotionVetoView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicTournamentPageMixin, FormView):
+    """Lets a speaker submit their team's preferred motion and veto from their
+    private URL. Choices stay hidden until both teams have submitted."""
+
+    template_name = 'team_motion_veto.html'
+    page_title = gettext_lazy("Motion Veto")
+    page_emoji = '🙅'
+    model = Speaker
+    tournament_field_name = 'team__tournament'
+
+    def is_page_enabled(self, tournament):
+        return team_vetoes_enabled(tournament)
+
+    def populate_objects(self):
+        self.object = self.get_object()
+        rounds = self.tournament.current_rounds or [self.tournament.current_round]
+        self.debate_team = DebateTeam.objects.filter(
+            team=self.object.team, debate__round__in=rounds,
+        ).select_related('debate__round').order_by('debate__round__seq').first()
+
+        self.vetoes = []
+        if self.debate_team is None:
+            self.unavailable_reason = _("It looks like your team doesn't have a debate this round.")
+            return
+        self.debate = self.debate_team.debate
+        self.round = self.debate.round
+        self.unavailable_reason = get_veto_unavailable_reason(self.debate)
+        if self.unavailable_reason is None:
+            self.vetoes = list(TeamMotionVeto.objects.filter(debate_team__debate=self.debate).select_related(
+                'debate_team__team', 'preferred_motion', 'vetoed_motion', 'debated_motion'))
+
+    @property
+    def own_veto(self):
+        return next((v for v in self.vetoes if v.debate_team_id == self.debate_team.id), None)
+
+    @property
+    def locked(self):
+        return any(v.locked for v in self.vetoes)
+
+    def get(self, request, *args, **kwargs):
+        self.populate_objects()
+        return super().get(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        self.populate_objects()
+        if self.unavailable_reason is not None:
+            messages.error(request, self.unavailable_reason)
+            return HttpResponseRedirect(self.get_success_url())
+        if self.locked:
+            messages.error(request, _("Both teams have already submitted, so the vetoes can no longer be changed."))
+            return HttpResponseRedirect(self.get_success_url())
+        return super().post(request, *args, **kwargs)
+
+    def get_form(self, form_class=None):
+        if self.unavailable_reason is not None or self.locked:
+            return None
+        return super().get_form(form_class)
+
+    def get_form_class(self):
+        return TeamMotionVetoForm
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['motions'] = Motion.objects.filter(
+            roundmotion__round=self.round).order_by('roundmotion__seq')
+        own = self.own_veto
+        if own is not None:
+            kwargs['initial'] = {'preferred_motion': own.preferred_motion, 'vetoed_motion': own.vetoed_motion}
+        return kwargs
+
+    def form_valid(self, form):
+        try:
+            submit_team_veto(self.debate_team, form.cleaned_data['preferred_motion'],
+                form.cleaned_data['vetoed_motion'], submitter=self.object)
+        except VetoesLockedError:
+            messages.error(self.request, _("The other team submitted first and the vetoes are now locked."))
+        else:
+            messages.success(self.request, _("Thanks, %(name)s! Your team's motion veto has been recorded.") % {
+                'name': self.object.name})
+        return HttpResponseRedirect(self.get_success_url())
+
+    def get_success_url(self):
+        return reverse_tournament('motions-team-veto', self.tournament, kwargs={'url_key': self.object.url_key})
+
+    def get_context_data(self, **kwargs):
+        kwargs['team'] = self.object.team
+        kwargs['unavailable_reason'] = self.unavailable_reason
+        kwargs['private_url_index'] = reverse_tournament('privateurls-person-index', self.tournament,
+            kwargs={'url_key': self.object.url_key})
+        if self.unavailable_reason is None:
+            n_teams = self.debate.debateteam_set.count()
+            kwargs['veto_round'] = self.round
+            kwargs['round_motions'] = self.round.roundmotion_set.select_related('motion').order_by('seq')
+            kwargs['n_submitted'] = len(self.vetoes)
+            kwargs['n_teams'] = n_teams
+            kwargs['own_veto'] = self.own_veto
+            kwargs['locked'] = self.locked
+            if self.locked:
+                kwargs['debated_motion'] = self.vetoes[0].debated_motion
+                kwargs['coin_toss'] = self.vetoes[0].coin_toss
+                kwargs['team_vetoes'] = [{
+                    'side': get_side_name(self.tournament, v.debate_team.side, 'full'),
+                    'team': v.debate_team.team.short_name,
+                    'preferred': v.preferred_motion,
+                    'vetoed': v.vetoed_motion,
+                } for v in sorted(self.vetoes, key=lambda v: v.debate_team.side)]
+        return super().get_context_data(**kwargs)

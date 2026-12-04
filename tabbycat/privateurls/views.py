@@ -11,6 +11,9 @@ from django.utils.translation import ngettext
 
 from checkins.models import PersonIdentifier
 from checkins.utils import get_unexpired_checkins
+from draw.models import DebateTeam
+from motions.models import TeamMotionVeto
+from motions.vetoes import team_vetoes_enabled
 from notifications.models import BulkNotification, SentMessage
 from notifications.views import RoleColumnMixin, TournamentTemplateEmailCreateView
 from participants.models import Adjudicator, Person, Speaker, SpeakerCategory
@@ -215,6 +218,26 @@ class PersonIndexView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicTour
         else:
             return TeamDebateTable.get_table(self, self.object.speaker.team)
 
+    def get_team_veto_context(self, team) -> Dict[str, Any]:
+        """Link to the motion veto page once the team's current debate has its
+        motions released, with how many teams have submitted."""
+        rounds = self.tournament.current_rounds or [self.tournament.current_round]
+        debate_team = DebateTeam.objects.filter(team=team, debate__round__in=rounds).select_related(
+            'debate__round').order_by('debate__round__seq').first()
+        if debate_team is None or not debate_team.debate.round.motions_released or \
+                not debate_team.debate.round.draw_released_for_public:
+            return {}
+        debate = debate_team.debate
+        vetoes = TeamMotionVeto.objects.filter(debate_team__debate=debate)
+        return {
+            'team_veto_url': reverse_tournament('motions-team-veto', self.tournament,
+                kwargs={'url_key': self.object.url_key}),
+            'team_veto_round': debate.round,
+            'team_veto_submitted': vetoes.count(),
+            'team_veto_teams': debate.debateteam_set.count(),
+            'team_veto_locked': vetoes.filter(debated_motion__isnull=False).exists(),
+        }
+
     def get_context_data(self, **kwargs) -> Dict[str, Any]:
         self.object = self.get_object()
         t = self.tournament
@@ -244,6 +267,9 @@ class PersonIndexView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicTour
                 Round.Status.TEAMS_RELEASED,
                 Round.Status.RELEASED,
             ]
+
+            if team_vetoes_enabled(t):
+                kwargs.update(self.get_team_veto_context(team))
 
             if invitation := team.invitation_set.first():
                 kwargs['speaker_invite_link'] = self.request.build_absolute_uri(

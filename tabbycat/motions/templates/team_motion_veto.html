@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block head-title %}
+  <span class="emoji">🙅</span>
+  {% blocktrans trimmed with team=team.short_name %}Motion Veto for {{ team }}{% endblocktrans %}
+{% endblock %}
+{% block noindex %}<meta name="robots" content="noindex" />{% endblock %}
+
+{% block content %}
+
+  {% if unavailable_reason %}
+    {% include "components/alert.html" with type="info" message=unavailable_reason %}
+  {% else %}
+
+    <div class="card mb-3">
+      <div class="list-group list-group-flush">
+        {% include "components/form-title.html" with title=veto_round.name %}
+        {% for r_motion in round_motions %}
+          {% with motion=r_motion.motion %}
+            <li class="list-group-item d-flex flex-column flex-md-row align-items-md-center">
+              <div class="badge badge-info mr-3 d-none d-md-block">{{ r_motion.seq }}</div>
+              <div class="mr-auto pr-3 lead">{{ motion.text }}</div>
+              {% if motion.info_slide %}
+                <div class="pt-md-0 pt-2">
+                  <button type="button" class="btn btn-sm btn-secondary btn-block"
+                          data-toggle="modal" data-target="#info_{{ motion.id }}">
+                    {% trans "View Info Slide" %}
+                  </button>
+                  {% include "motions_info.html" %}
+                </div>
+              {% endif %}
+            </li>
+          {% endwith %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="list-group list-group-flush">
+        <div class="list-group-item">
+          <h5 class="mb-2">
+            {% blocktrans trimmed with n=n_submitted total=n_teams %}
+              {{ n }}/{{ total }} teams submitted
+            {% endblocktrans %}
+          </h5>
+          {% include "components/progress-bar.html" with value=n_submitted total=n_teams type=locked|yesno:"success,info" %}
+          {% if not locked %}
+            <p class="mb-0 mt-2 text-muted">
+              {% if own_veto %}
+                {% trans "Your team has submitted. You can still change your choice until the other team submits; nothing is shown to either team until then." %}
+              {% else %}
+                {% trans "Choose the motion your team most wants to debate and the one it wants to veto. Nothing is shown to either team until both teams have submitted." %}
+              {% endif %}
+            </p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    {% if locked %}
+
+      <div class="card mb-3 border-success">
+        <div class="list-group list-group-flush">
+          <div class="list-group-item">
+            <h6 class="text-muted mb-1">{% trans "Debated motion" %}</h6>
+            <p class="lead mb-0">{{ debated_motion.text }}</p>
+            {% if coin_toss %}
+              <p class="mb-0 mt-2 text-muted">
+                {% trans "Both teams vetoed the same motion and preferred different motions, so this motion was chosen by coin toss." %}
+              </p>
+            {% endif %}
+          </div>
+          {% for tv in team_vetoes %}
+            <div class="list-group-item">
+              <strong>{{ tv.side }}</strong> ({{ tv.team }})<br>
+              {% blocktrans trimmed with motion=tv.preferred.reference %}Preferred: {{ motion }}{% endblocktrans %}<br>
+              {% blocktrans trimmed with motion=tv.vetoed.reference %}Vetoed: {{ motion }}{% endblocktrans %}
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+    {% else %}
+
+      <form method="POST">
+        {% csrf_token %}
+        <div class="card">
+          <div class="list-group list-group-flush">
+            <div class="list-group-item pb-3">
+
+              {% if form.non_field_errors %}
+                {% include "components/form-errors.html" with errors=form.non_field_errors %}
+              {% endif %}
+
+              {% for field in form %}
+                <fieldset class="form-group">
+                  <legend class="col-form-label font-weight-bold">{{ field.label }}</legend>
+                  {% for radio in field %}
+                    <div class="custom-control custom-radio mb-2">
+                      <input type="radio" class="custom-control-input" id="{{ radio.id_for_label }}"
+                             name="{{ radio.data.name }}" value="{{ radio.data.value }}"
+                             {% if radio.data.selected %}checked{% endif %} required>
+                      <label class="custom-control-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+                    </div>
+                  {% endfor %}
+                  {% if field.errors %}{{ field.errors }}{% endif %}
+                </fieldset>
+              {% endfor %}
+
+            </div>
+            {% if own_veto %}
+              {% trans "Update Veto" as title %}
+            {% else %}
+              {% trans "Submit Veto" as title %}
+            {% endif %}
+            {% include "components/form-submit.html" %}
+          </div>
+        </div>
+      </form>
+
+    {% endif %}
+
+  {% endif %}
+
+  <p class="mt-3"><a href="{{ private_url_index }}">{% trans "Back to your private URL page" %}</a></p>
+
+{% endblock content %}

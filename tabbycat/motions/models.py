@@ -69,6 +69,43 @@ class DebateTeamMotionPreference(models.Model):
         return self._roundmotion
 
 
+class TeamMotionVeto(models.Model):
+    """A team's motion preference and veto, submitted through a private URL
+    before the debate. Kept apart from DebateTeamMotionPreference, which belongs
+    to a ballot: the ballot form copies vetoes from here once both teams have
+    submitted, so statistics keep counting vetoes from confirmed ballots only."""
+
+    debate_team = models.OneToOneField('draw.DebateTeam', models.CASCADE,
+        related_name='team_motion_veto',
+        verbose_name=_("debate team"))
+    preferred_motion = models.ForeignKey(Motion, models.CASCADE, related_name='+',
+        verbose_name=_("preferred motion"))
+    vetoed_motion = models.ForeignKey(Motion, models.CASCADE, related_name='+',
+        verbose_name=_("vetoed motion"))
+    submitter = models.ForeignKey('participants.Speaker', models.SET_NULL, blank=True, null=True,
+        verbose_name=_("submitter"))
+    timestamp = models.DateTimeField(auto_now=True,
+        verbose_name=_("timestamp"))
+
+    # Set on both teams' rows when the second team submits; the vetoes are locked from then.
+    debated_motion = models.ForeignKey(Motion, models.SET_NULL, blank=True, null=True, related_name='+',
+        verbose_name=_("debated motion"))
+    coin_toss = models.BooleanField(default=False,
+        verbose_name=_("chosen by coin toss"),
+        help_text=_("Both teams vetoed the same motion and preferred different ones, so the debated motion was chosen at random"))
+
+    class Meta:
+        verbose_name = _("team motion veto")
+        verbose_name_plural = _("team motion vetoes")
+
+    def __str__(self):
+        return "%s: prefers %s, vetoes %s" % (self.debate_team, self.preferred_motion.reference, self.vetoed_motion.reference)
+
+    @property
+    def locked(self):
+        return self.debated_motion_id is not None
+
+
 class RoundMotion(models.Model):
     """Represents the relation between rounds and motions"""
 

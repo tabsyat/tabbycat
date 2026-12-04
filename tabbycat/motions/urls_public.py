@@ -15,4 +15,8 @@ urlpatterns = [
             views.PublicGlobalMotionStatisticsView.as_view(),
             name='motions-global-public-statistics'),
     ])),
+
+    path('veto/<slug:url_key>/',
+        views.TeamMotionVetoView.as_view(),
+        name='motions-team-veto'),
 ]

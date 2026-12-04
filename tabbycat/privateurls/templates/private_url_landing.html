@@ -83,6 +83,17 @@
       {% endfor %}
     {% endif %}
 
+    {% if team_veto_url %}
+      {% if team_veto_locked %}
+        {% blocktrans trimmed with round=team_veto_round.name asvar text %}View Motion Vetoes for {{ round }}{% endblocktrans %}
+        {% include "components/item-action.html" with url=team_veto_url icon="eye" %}
+      {% else %}
+        {% blocktrans trimmed with round=team_veto_round.name asvar text %}Submit Motion Veto for {{ round }}{% endblocktrans %}
+        {% blocktrans trimmed with n=team_veto_submitted total=team_veto_teams asvar team_veto_status %}{{ n }}/{{ total }} teams submitted{% endblocktrans %}
+        {% include "components/item-action.html" with url=team_veto_url subtext=team_veto_status %}
+      {% endif %}
+    {% endif %}
+
     {% if pref.participant_feedback == 'private-urls' %}
         {% if not object.adjudicator and pref.feedback_from_teams != 'no-one' or object.adjudicator and pref.feedback_paths != 'no-adjs' %}
           {% trans "Submit Feedback" as text %}
