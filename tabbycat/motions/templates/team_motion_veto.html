@@ -122,31 +122,44 @@
         {% endif %}
 
         <div class="card">
-          <div class="list-group list-group-flush">
-            <div class="list-group-item d-flex align-items-end font-weight-bold small text-uppercase text-secondary">
-              <div class="mr-auto">{% trans "Motion" %}</div>
-              <div class="text-center" style="width: 6rem;">{{ form.vetoed_motion.label }}</div>
-              <div class="text-center" style="width: 6rem;">{{ form.preferred_motion.label }}</div>
-            </div>
-            {% for row in motion_rows %}
-              {% with motion=row.rm.motion %}
-                <div class="list-group-item d-flex align-items-center">
-                  <div class="badge badge-info mr-3">{{ row.rm.seq }}</div>
-                  <div class="mr-auto pr-3">
-                    <span class="lead">{{ motion.text }}</span>
-                    {% if motion.info_slide %}
-                      <button type="button" class="btn btn-sm btn-secondary ml-2"
-                              data-toggle="modal" data-target="#info_{{ motion.id }}">
-                        {% trans "View Info Slide" %}
-                      </button>
-                      {% include "motions_info.html" %}
-                    {% endif %}
-                  </div>
-                  <div class="text-center" style="width: 6rem;">{{ row.veto.tag }}</div>
-                  <div class="text-center" style="width: 6rem;">{{ row.prefer.tag }}</div>
-                </div>
-              {% endwith %}
-            {% endfor %}
+          <table class="table mb-0">
+            <thead>
+              <tr class="small text-uppercase text-secondary">
+                <th class="border-top-0" style="width: 1%;">#</th>
+                <th class="border-top-0">{% trans "Motion" %}</th>
+                {% for field in form %}
+                  <th class="border-top-0 border-left text-center align-bottom" style="width: 1%;">
+                    {{ field.label }}<br>
+                    <span class="font-weight-normal">{{ field.help_text }}</span>
+                  </th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in motion_rows %}
+                {% with motion=row.rm.motion %}
+                  <tr>
+                    <td class="align-middle"><span class="badge badge-info">{{ row.rm.seq }}</span></td>
+                    <td class="align-middle">
+                      {{ motion.text }}
+                      {% if motion.info_slide %}
+                        <div class="mt-2">
+                          <button type="button" class="btn btn-sm btn-secondary"
+                                  data-toggle="modal" data-target="#info_{{ motion.id }}">
+                            {% trans "View Info Slide" %}
+                          </button>
+                          {% include "motions_info.html" %}
+                        </div>
+                      {% endif %}
+                    </td>
+                    <td class="align-middle border-left text-center">{{ row.veto.tag }}</td>
+                    <td class="align-middle border-left text-center">{{ row.prefer.tag }}</td>
+                  </tr>
+                {% endwith %}
+              {% endfor %}
+            </tbody>
+          </table>
+          <div class="list-group list-group-flush border-top">
             {% if own_veto %}
               {% trans "Update Veto" as title %}
             {% else %}

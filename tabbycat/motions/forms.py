@@ -6,7 +6,7 @@ from .models import Motion
 
 
 class SingleMotionCheckboxField(forms.ModelMultipleChoiceField):
-    widget = forms.CheckboxSelectMultiple(attrs={'class': 'form-check-input position-static m-0'})
+    widget = forms.CheckboxSelectMultiple(attrs={'class': 'form-control'})
 
     def clean(self, value):
         motions = super().clean(value)
@@ -18,10 +18,10 @@ class SingleMotionCheckboxField(forms.ModelMultipleChoiceField):
 class TeamMotionVetoForm(forms.Form):
 
     vetoed_motion = SingleMotionCheckboxField(queryset=Motion.objects.none(),
-        label=gettext_lazy("Veto (your last choice)"),
+        label=gettext_lazy("Veto"), help_text=gettext_lazy("your last choice"),
         error_messages={'required': gettext_lazy("Tick exactly one motion to veto.")})
     preferred_motion = SingleMotionCheckboxField(queryset=Motion.objects.none(),
-        label=gettext_lazy("Prefer (your first choice)"),
+        label=gettext_lazy("Prefer"), help_text=gettext_lazy("your first choice"),
         error_messages={'required': gettext_lazy("Tick exactly one motion to prefer.")})
 
     def __init__(self, motions, *args, **kwargs):
