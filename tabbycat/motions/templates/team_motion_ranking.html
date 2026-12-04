@@ -33,9 +33,21 @@
             {% trans "Motion to be Debated" as title %}
           {% endif %}
           {% include "components/form-title.html" %}
-          <div class="list-group-item d-flex align-items-center">
-            <div class="badge badge-info mr-3 flex-shrink-0">{{ debated_round_motion.seq }}</div>
-            <div class="lead">{{ debated_round_motion.motion.text }}</div>
+          <div class="list-group-item d-flex flex-column flex-md-row align-items-md-center">
+            <div class="d-flex align-items-center mr-auto pr-3">
+              <div class="badge badge-info mr-3 flex-shrink-0">{{ debated_round_motion.seq }}</div>
+              <div class="lead">{{ debated_round_motion.motion.text }}</div>
+            </div>
+            <div class="d-flex flex-column flex-md-row pt-2 pt-md-0">
+              {% for status in team_statuses %}
+                {% if status.ranking %}
+                  <button type="button" class="btn btn-sm btn-secondary {% if not forloop.first %}mt-1 mt-md-0 ml-md-2{% endif %}"
+                          data-toggle="modal" data-target="#ranking_{{ status.debate_team_id }}">
+                    {% blocktrans trimmed with side=status.label %}View {{ side }} Ranking{% endblocktrans %}
+                  </button>
+                {% endif %}
+              {% endfor %}
+            </div>
           </div>
         </div>
       </div>
@@ -44,7 +56,6 @@
     {% if not locked %}
       <form method="POST">
         {% csrf_token %}
-    {% endif %}
     <div class="card mb-3">
       <div class="list-group list-group-flush">
         {% trans "Motion Ranking" as title %}
@@ -71,31 +82,6 @@
                         data-toggle="modal" data-target="#ranking_{{ status.debate_team_id }}">
                   {% trans "View Ranking" %}
                 </button>
-                <div class="modal fade" id="ranking_{{ status.debate_team_id }}" tabindex="-1" role="dialog" aria-hidden="true">
-                  <div class="modal-dialog modal-dialog-centered text-left" role="document">
-                    <div class="modal-content">
-                      <div class="modal-header">
-                        <h5 class="modal-title">
-                          {% blocktrans trimmed with side=status.label %}{{ side }} Ranking{% endblocktrans %}
-                        </h5>
-                        <button type="button" class="close" data-dismiss="modal" aria-label="{% trans "Close" %}">
-                          <span aria-hidden="true">&times;</span>
-                        </button>
-                      </div>
-                      <div class="modal-body">
-                        <div class="d-flex justify-content-center align-items-start py-2">
-                          {% for item in status.ranking %}
-                            {% if not forloop.first %}<div class="h4 text-muted mx-2 mt-1">&gt;</div>{% endif %}
-                            <div class="text-center" style="min-width: 5rem;">
-                              <div class="badge badge-info" style="font-size: 1.5rem; padding: 0.35em 0.6em;">{{ item.seq }}</div>
-                              {% if item.label %}<div class="small text-muted text-nowrap mt-1">({{ item.label }})</div>{% endif %}
-                            </div>
-                          {% endfor %}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
               </div>
             {% endif %}
           </div>
@@ -134,9 +120,38 @@
         {% endif %}
       </div>
     </div>
-    {% if not locked %}
       </form>
     {% endif %}
+
+    {% for status in team_statuses %}
+      {% if status.ranking %}
+    <div class="modal fade" id="ranking_{{ status.debate_team_id }}" tabindex="-1" role="dialog" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered text-left" role="document">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">
+              {% blocktrans trimmed with side=status.label team=status.team %}{{ side }} Ranking: {{ team }}{% endblocktrans %}{% if status.own %} ({% trans "you" %}){% endif %}
+            </h5>
+            <button type="button" class="close" data-dismiss="modal" aria-label="{% trans "Close" %}">
+              <span aria-hidden="true">&times;</span>
+            </button>
+          </div>
+          <div class="modal-body">
+            <div class="d-flex justify-content-center align-items-start py-2">
+              {% for item in status.ranking %}
+                {% if not forloop.first %}<div class="h4 text-muted mx-2 mt-1">&gt;</div>{% endif %}
+                <div class="text-center" style="min-width: 5rem;">
+                  <div class="badge badge-info" style="font-size: 1.5rem; padding: 0.35em 0.6em;">{{ item.seq }}</div>
+                  {% if item.label %}<div class="small text-muted text-nowrap mt-1">({{ item.label }})</div>{% endif %}
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+      {% endif %}
+    {% endfor %}
 
     <div class="card mb-3">
       <div class="list-group list-group-flush">
