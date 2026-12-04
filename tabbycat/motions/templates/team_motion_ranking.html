@@ -27,21 +27,29 @@
     {% if locked and debated_round_motion %}
       <div class="card mb-3 border-success" style="border-width: 2px;">
         <div class="list-group list-group-flush">
-          <div class="list-group-item">
-            <h6 class="text-muted mb-1">
-              {% trans "Motion to be debated" %}{% if chosen_randomly %} ({% trans "chosen randomly" %}){% endif %}
-            </h6>
-            <div class="d-flex align-items-center">
-              <div class="badge badge-info mr-3 flex-shrink-0">{{ debated_round_motion.seq }}</div>
-              <div class="lead">{{ debated_round_motion.motion.text }}</div>
-            </div>
+          {% if chosen_randomly %}
+            {% trans "Motion to be Debated (chosen randomly)" as title %}
+          {% else %}
+            {% trans "Motion to be Debated" as title %}
+          {% endif %}
+          {% include "components/form-title.html" %}
+          <div class="list-group-item d-flex align-items-center">
+            <div class="badge badge-info mr-3 flex-shrink-0">{{ debated_round_motion.seq }}</div>
+            <div class="lead">{{ debated_round_motion.motion.text }}</div>
           </div>
         </div>
       </div>
     {% endif %}
 
+    {% if not locked %}
+      <form method="POST">
+        {% csrf_token %}
+    {% endif %}
     <div class="card mb-3">
       <div class="list-group list-group-flush">
+        {% trans "Motion Ranking" as title %}
+        {% include "components/form-title.html" %}
+
         {% for status in team_statuses %}
           <div class="list-group-item d-flex flex-column flex-md-row align-items-md-center">
             <div class="mr-auto pr-3">
@@ -101,8 +109,34 @@
             {% endif %}
           </div>
         {% endif %}
+
+        {% if not locked %}
+          {% if form.non_field_errors %}
+            <div class="list-group-item">
+              {% include "components/form-errors.html" with errors=form.non_field_errors %}
+            </div>
+          {% endif %}
+
+          <div class="list-group-item">
+            <div class="row">
+              {% for field in form %}
+                {% include "components/form-field.html" with double=True %}
+              {% endfor %}
+            </div>
+          </div>
+
+          {% if own_ranking %}
+            {% trans "Update Ranking" as title %}
+          {% else %}
+            {% trans "Submit Ranking" as title %}
+          {% endif %}
+          {% include "components/form-submit.html" %}
+        {% endif %}
       </div>
     </div>
+    {% if not locked %}
+      </form>
+    {% endif %}
 
     <div class="card mb-3">
       <div class="list-group list-group-flush">
@@ -126,41 +160,6 @@
         {% endfor %}
       </div>
     </div>
-
-    {% if not locked %}
-
-      <form method="POST">
-        {% csrf_token %}
-        <div class="card">
-          <div class="list-group list-group-flush">
-            {% trans "Motion Ranking" as title %}
-            {% include "components/form-title.html" %}
-
-            {% if form.non_field_errors %}
-              <div class="list-group-item">
-                {% include "components/form-errors.html" with errors=form.non_field_errors %}
-              </div>
-            {% endif %}
-
-            <div class="list-group-item">
-              <div class="row">
-                {% for field in form %}
-                  {% include "components/form-field.html" with double=True %}
-                {% endfor %}
-              </div>
-            </div>
-
-            {% if own_ranking %}
-              {% trans "Update Ranking" as title %}
-            {% else %}
-              {% trans "Submit Ranking" as title %}
-            {% endif %}
-            {% include "components/form-submit.html" %}
-          </div>
-        </div>
-      </form>
-
-    {% endif %}
 
   {% endif %}
 
