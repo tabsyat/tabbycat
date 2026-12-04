@@ -122,11 +122,16 @@
         <div class="card">
           <table class="table mb-0">
             <thead>
-              <tr class="small text-uppercase text-secondary">
-                <th class="border-top-0" style="width: 1%;">#</th>
-                <th class="border-top-0">{% trans "Motion" %}</th>
+              <tr>
+                <th class="border-top-0 pt-4">
+                  <h4 class="card-title mb-0">
+                    {% blocktrans trimmed with round=veto_round.name %}Motions ({{ round }}){% endblocktrans %}
+                  </h4>
+                </th>
                 {% for field in form %}
-                  <th class="border-top-0 border-left text-center align-bottom px-3" style="width: 6rem; min-width: 5rem;">{{ field.label }}</th>
+                  <th class="border-top-0 border-left text-center align-bottom pt-4 px-3" style="width: 7rem; min-width: 6rem;">
+                    <h4 class="card-title mb-0">{{ field.label }}</h4>
+                  </th>
                 {% endfor %}
               </tr>
             </thead>
@@ -134,19 +139,21 @@
               {% for row in motion_rows %}
                 {% with motion=row.rm.motion %}
                   <tr>
-                    <td class="align-middle"><span class="badge badge-info">{{ row.rm.seq }}</span></td>
                     <td class="align-middle">
-                      <div class="d-flex flex-column flex-md-row align-items-md-center">
-                        <div class="mr-auto pr-md-3">{{ motion.text }}</div>
-                        {% if motion.info_slide %}
-                          <div class="pt-2 pt-md-0 flex-shrink-0">
-                            <button type="button" class="btn btn-sm btn-secondary"
-                                    data-toggle="modal" data-target="#info_{{ motion.id }}">
-                              {% trans "View Info Slide" %}
-                            </button>
-                            {% include "motions_info.html" %}
-                          </div>
-                        {% endif %}
+                      <div class="d-flex align-items-center">
+                        <div class="badge badge-info mr-3">{{ row.rm.seq }}</div>
+                        <div class="flex-grow-1 d-flex flex-column flex-md-row align-items-md-center">
+                          <div class="mr-auto pr-md-3">{{ motion.text }}</div>
+                          {% if motion.info_slide %}
+                            <div class="pt-2 pt-md-0 flex-shrink-0">
+                              <button type="button" class="btn btn-sm btn-secondary"
+                                      data-toggle="modal" data-target="#info_{{ motion.id }}">
+                                {% trans "View Info Slide" %}
+                              </button>
+                              {% include "motions_info.html" %}
+                            </div>
+                          {% endif %}
+                        </div>
                       </div>
                     </td>
                     <td class="align-middle border-left text-center px-3">{{ row.veto.tag }}</td>
