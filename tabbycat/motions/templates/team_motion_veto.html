@@ -37,25 +37,30 @@
     </div>
 
     <div class="card mb-3">
-      <div class="list-group list-group-flush">
-        <div class="list-group-item">
-          <h5 class="mb-2">
-            {% blocktrans trimmed with n=n_submitted total=n_teams %}
-              {{ n }}/{{ total }} teams submitted
-            {% endblocktrans %}
-          </h5>
-          {% include "components/progress-bar.html" with value=n_submitted total=n_teams type=locked|yesno:"success,info" %}
-          {% if not locked %}
-            <p class="mb-0 mt-2 text-muted">
-              {% if own_veto %}
-                {% trans "Your team has submitted. You can still change your choice until the other team submits; nothing is shown to either team until then." %}
-              {% else %}
-                {% trans "Choose the motion your team most wants to debate and the one it wants to veto. Nothing is shown to either team until both teams have submitted." %}
-              {% endif %}
+      <div class="card-body text-center pb-1 row">
+        {% for status in team_statuses %}
+          <div class="col">
+            <div class="progress" style="height: 1.5rem;">
+              <div class="progress-bar w-100 {% if status.submitted %}bg-success{% else %}bg-danger{% endif %}" role="progressbar">
+                {% if status.submitted %}{% trans "Submitted" %}{% else %}{% trans "Not submitted" %}{% endif %}
+              </div>
+            </div>
+            <h6 class="pt-3 mb-0 text-center text-secondary">{{ status.label }}</h6>
+            <p class="small text-muted mb-2">
+              {{ status.team }}{% if status.own %} ({% trans "your team" %}){% endif %}
             </p>
+          </div>
+        {% endfor %}
+      </div>
+      {% if not locked %}
+        <div class="card-footer text-muted">
+          {% if own_veto %}
+            {% trans "Your team has submitted. You can still change your choice until the other team submits; nothing is shown to either team until then." %}
+          {% else %}
+            {% trans "Choose the motion your team most wants to debate and the one it wants to veto. Nothing is shown to either team until both teams have submitted." %}
           {% endif %}
         </div>
-      </div>
+      {% endif %}
     </div>
 
     {% if locked %}
@@ -73,9 +78,13 @@
           </div>
           {% for tv in team_vetoes %}
             <div class="list-group-item">
-              <strong>{{ tv.side }}</strong> ({{ tv.team }})<br>
-              {% blocktrans trimmed with motion=tv.preferred.reference %}Preferred: {{ motion }}{% endblocktrans %}<br>
-              {% blocktrans trimmed with motion=tv.vetoed.reference %}Vetoed: {{ motion }}{% endblocktrans %}
+              <strong>{{ tv.label }}</strong> ({{ tv.team }})
+              <dl class="row mb-0 mt-1">
+                <dt class="col-sm-2 font-weight-normal text-muted">{% trans "Preferred" %}</dt>
+                <dd class="col-sm-10 mb-1">{{ tv.preferred.text }}</dd>
+                <dt class="col-sm-2 font-weight-normal text-muted">{% trans "Vetoed" %}</dt>
+                <dd class="col-sm-10 mb-0">{{ tv.vetoed.text }}</dd>
+              </dl>
             </div>
           {% endfor %}
         </div>
@@ -97,11 +106,11 @@
                 <fieldset class="form-group">
                   <legend class="col-form-label font-weight-bold">{{ field.label }}</legend>
                   {% for radio in field %}
-                    <div class="custom-control custom-radio mb-2">
-                      <input type="radio" class="custom-control-input" id="{{ radio.id_for_label }}"
+                    <div class="form-check mb-2">
+                      <input type="radio" class="form-check-input" id="{{ radio.id_for_label }}"
                              name="{{ radio.data.name }}" value="{{ radio.data.value }}"
                              {% if radio.data.selected %}checked{% endif %} required>
-                      <label class="custom-control-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+                      <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
                     </div>
                   {% endfor %}
                   {% if field.errors %}{{ field.errors }}{% endif %}

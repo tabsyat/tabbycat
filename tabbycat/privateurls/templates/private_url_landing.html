@@ -89,8 +89,7 @@
         {% include "components/item-action.html" with url=team_veto_url icon="eye" %}
       {% else %}
         {% blocktrans trimmed with round=team_veto_round.name asvar text %}Submit Motion Veto for {{ round }}{% endblocktrans %}
-        {% blocktrans trimmed with n=team_veto_submitted total=team_veto_teams asvar team_veto_status %}{{ n }}/{{ total }} teams submitted{% endblocktrans %}
-        {% include "components/item-action.html" with url=team_veto_url subtext=team_veto_status %}
+        {% include "components/item-action.html" with url=team_veto_url %}
       {% endif %}
     {% endif %}
 

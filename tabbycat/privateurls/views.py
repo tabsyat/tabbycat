@@ -220,7 +220,7 @@ class PersonIndexView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicTour
 
     def get_team_veto_context(self, team) -> Dict[str, Any]:
         """Link to the motion veto page once the team's current debate has its
-        motions released, with how many teams have submitted."""
+        motions released."""
         rounds = self.tournament.current_rounds or [self.tournament.current_round]
         debate_team = DebateTeam.objects.filter(team=team, debate__round__in=rounds).select_related(
             'debate__round').order_by('debate__round__seq').first()
@@ -228,14 +228,12 @@ class PersonIndexView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicTour
                 not debate_team.debate.round.draw_released_for_public:
             return {}
         debate = debate_team.debate
-        vetoes = TeamMotionVeto.objects.filter(debate_team__debate=debate)
         return {
             'team_veto_url': reverse_tournament('motions-team-veto', self.tournament,
                 kwargs={'url_key': self.object.url_key}),
             'team_veto_round': debate.round,
-            'team_veto_submitted': vetoes.count(),
-            'team_veto_teams': debate.debateteam_set.count(),
-            'team_veto_locked': vetoes.filter(debated_motion__isnull=False).exists(),
+            'team_veto_locked': TeamMotionVeto.objects.filter(
+                debate_team__debate=debate, debated_motion__isnull=False).exists(),
         }
 
     def get_context_data(self, **kwargs) -> Dict[str, Any]:

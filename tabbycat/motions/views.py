@@ -357,10 +357,17 @@ class TeamMotionVetoView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicT
             return
         self.debate = self.debate_team.debate
         self.round = self.debate.round
+        self.debate_teams = list(self.debate.debateteam_set.select_related('team').order_by('side'))
         self.unavailable_reason = get_veto_unavailable_reason(self.debate)
         if self.unavailable_reason is None:
             self.vetoes = list(TeamMotionVeto.objects.filter(debate_team__debate=self.debate).select_related(
                 'debate_team__team', 'preferred_motion', 'vetoed_motion', 'debated_motion'))
+
+    def get_team_label(self, debate_team, index):
+        """Side name if sides are confirmed, otherwise "Team 1", "Team 2"."""
+        if self.debate.sides_confirmed:
+            return get_side_name(self.tournament, debate_team.side, 'full').title()
+        return _("Team %(number)d") % {'number': index + 1}
 
     @property
     def own_veto(self):
@@ -421,18 +428,23 @@ class TeamMotionVetoView(SingleObjectByRandomisedUrlMixin, PersonalizablePublicT
         kwargs['private_url_index'] = reverse_tournament('privateurls-person-index', self.tournament,
             kwargs={'url_key': self.object.url_key})
         if self.unavailable_reason is None:
-            n_teams = self.debate.debateteam_set.count()
+            submitted = {v.debate_team_id for v in self.vetoes}
             kwargs['veto_round'] = self.round
             kwargs['round_motions'] = self.round.roundmotion_set.select_related('motion').order_by('seq')
-            kwargs['n_submitted'] = len(self.vetoes)
-            kwargs['n_teams'] = n_teams
+            kwargs['team_statuses'] = [{
+                'label': self.get_team_label(dt, i),
+                'team': dt.team.short_name,
+                'own': dt.id == self.debate_team.id,
+                'submitted': dt.id in submitted,
+            } for i, dt in enumerate(self.debate_teams)]
             kwargs['own_veto'] = self.own_veto
             kwargs['locked'] = self.locked
             if self.locked:
+                labels = {dt.id: self.get_team_label(dt, i) for i, dt in enumerate(self.debate_teams)}
                 kwargs['debated_motion'] = self.vetoes[0].debated_motion
                 kwargs['coin_toss'] = self.vetoes[0].coin_toss
                 kwargs['team_vetoes'] = [{
-                    'side': get_side_name(self.tournament, v.debate_team.side, 'full'),
+                    'label': labels[v.debate_team_id],
                     'team': v.debate_team.team.short_name,
                     'preferred': v.preferred_motion,
                     'vetoed': v.vetoed_motion,
