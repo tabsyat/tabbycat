@@ -14,10 +14,8 @@
 {% endblock %}
 
 {% block page-alerts %}
-  {% if not unavailable_reason and not locked %}
-    {% trans "This page doesn't update by itself. Refresh it to see whether the other team has submitted." as p1 %}
-    {% include "components/explainer-card.html" with type="warning" %}
-  {% endif %}
+  {% trans "This page doesn't update by itself. Refresh it to see the latest updates." as p1 %}
+  {% include "components/explainer-card.html" with type="warning" %}
 {% endblock %}
 
 {% block content %}
