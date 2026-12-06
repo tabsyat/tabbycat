@@ -37,12 +37,11 @@ module.exports = defineConfig(({ command }) => {
       emptyOutDir: true,
       sourcemap: true,
       rollupOptions: {
-        input: {
-          app: path.resolve(templatesRoot, 'js-bundles/main.js'),
-        },
+        preserveEntrySignatures: 'strict',
+        input: path.resolve(templatesRoot, 'js-bundles/main.js'),
         output: {
-          entryFileNames: 'js/[name].js',
-          chunkFileNames: '[name].js',
+          entryFileNames: 'js/app.js',
+          chunkFileNames: '[name]-[hash].js',
           assetFileNames: 'assets/[name][extname]',
         },
       },
