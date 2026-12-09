@@ -7,6 +7,7 @@ from channels.layers import get_channel_layer
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
+from django.contrib.contenttypes.prefetch import GenericPrefetch
 from django.db import transaction
 from django.db.models import Avg, Count, Prefetch, Q
 from django.db.models.functions import Coalesce
@@ -23,10 +24,10 @@ from rest_framework.permissions import AllowAny, BasePermission, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.reverse import reverse
 from rest_framework.views import APIView
-from rest_framework.viewsets import GenericViewSet, ModelViewSet
+from rest_framework.viewsets import GenericViewSet, ModelViewSet, ReadOnlyModelViewSet
 
 from actionlog.models import ActionLogEntry
-from adjallocation.models import DebateAdjudicator
+from adjallocation.models import DebateAdjudicator, PreformedPanel
 from adjallocation.preformed import update_or_create_preformed_panels
 from adjfeedback.models import AdjudicatorFeedback
 from availability.models import RoundAvailability
@@ -38,7 +39,7 @@ from checkins.utils import create_identifiers, get_unexpired_checkins
 from draw.models import Debate, DebateTeam, TeamSideAllocation
 from options.models import TournamentPreferenceModel
 from participants.models import Adjudicator, Institution, Person, Speaker, SpeakerCategory, Team
-from results.models import SpeakerScore, TeamScore
+from results.models import BallotSubmission, SpeakerScore, TeamScore
 from standings.base import StandingsError
 from standings.speakers import SpeakerStandingsGenerator
 from standings.teams import TeamStandingsGenerator
@@ -46,7 +47,7 @@ from tournaments.mixins import TournamentFromUrlMixin
 from tournaments.models import Round, Tournament
 from users.permissions import get_permissions, Permission
 from users.permissions import has_permission as user_has_permission
-from venues.models import Venue, VenueCategory
+from venues.models import Venue, VenueCategory, VenueConstraint
 
 from . import serializers
 from .fields import ParticipantAvailabilityForeignKeyField
@@ -399,7 +400,9 @@ class InstitutionViewSet(TournamentAPIMixin, TournamentPublicAPIMixin, ModelView
             Prefetch('tournamentinstitution_set',
                 queryset=self.tournament.tournamentinstitution_set.all().prefetch_related(
                     'coach_set__answers__question__tournament', 'answers__question__tournament')),
-            'venue_constraints__category__tournament',
+            Prefetch('venue_constraints', queryset=VenueConstraint.objects.filter(
+                category__tournament=self.tournament,
+            ).select_related('category__tournament')),
         )
         for inst in qs:
             inst.tournament = t[0] if len(t := inst.tournamentinstitution_set.all()) == 1 else None
@@ -515,7 +518,7 @@ class GlobalInstitutionViewSet(ModelViewSet):
         filters = Q()
         if region := params.validated_data.get('region'):
             filters &= Q(region__name=region.name)
-        return Institution.objects.filter(filters).select_related('region').prefetch_related('venue_constraints__category__tournament')
+        return Institution.objects.filter(filters).select_related('region')
 
 
 @extend_schema(tags=['teams'], parameters=[tournament_parameter])
@@ -623,6 +626,27 @@ class ScheduleEventViewSet(TournamentAPIMixin, PublicAPIMixin, ModelViewSet):
 
     def get_queryset(self):
         return super().get_queryset().select_related('tournament', 'round').order_by('start_time')
+
+
+@extend_schema(tags=['action-log'], parameters=[tournament_parameter])
+@extend_schema_view(
+    list=extend_schema(summary="List action log entries of the tournament"),
+    retrieve=extend_schema(summary="Get action log entry", parameters=[id_parameter]),
+)
+class ActionLogEntryViewSet(TournamentAPIMixin, AdministratorAPIMixin, ReadOnlyModelViewSet):
+    serializer_class = serializers.ActionLogEntrySerializer
+
+    list_permission = Permission.VIEW_ACTIONLOGENTRIES
+
+    def get_queryset(self):
+        # The URLs of affected debates, ballots and panels include their round
+        return super().get_queryset().select_related('round__tournament').prefetch_related(
+            GenericPrefetch('content_object', [
+                BallotSubmission.objects.select_related('debate__round'),
+                Debate.objects.select_related('round'),
+                PreformedPanel.objects.select_related('round'),
+            ]),
+        ).order_by('timestamp', 'id')
 
 
 @extend_schema(tags=['checkins'], parameters=[tournament_parameter, id_parameter])
@@ -831,13 +855,12 @@ class DebateCheckinsView(BaseCheckinsView):
 
 
 def get_metrics_params(generator):
-    metrics = {
-        'type': 'array',
-        'items': {
-            'type': 'string',
-            'enum': list(generator.metric_annotator_classes.keys()),
-        },
-    }
+    def metric_type(ranked_only=True, for_extra=False):
+        choices = generator.get_metric_choices(ranked_only=ranked_only, for_extra=for_extra)
+        return {
+            'type': 'array',
+            'items': {'type': 'string', 'enum': [key for key, _ in choices]},
+        }
     desc_default = '; default is tournament settings'
     if generator is SpeakerStandingsGenerator:
         # Score criteria are per-tournament, so their metric keys can't be
@@ -848,10 +871,10 @@ def get_metrics_params(generator):
     return [
         OpenApiParameter('metrics',
             description='Rank participants with these metrics' + desc_default,
-            required=False, type=metrics, explode=False),
+            required=False, type=metric_type(), explode=False),
         OpenApiParameter('extra_metrics',
             description='Include these unranked metrics for participants' + desc_default,
-            required=False, type=metrics, explode=False),
+            required=False, type=metric_type(ranked_only=False, for_extra=True), explode=False),
     ]
 
 
@@ -1260,7 +1283,7 @@ class GeneratePairingView(RoundAPIMixin, AdministratorAPIMixin, CreateAPIView):
         serializer.is_valid(raise_exception=True)
 
         draw = self.perform_create(serializer)
-        response_serializer = serializers.RoundPairingSerializer(draw, many=True)
+        response_serializer = serializers.RoundPairingSerializer(draw, many=True, context=self.get_serializer_context())
 
         headers = self.get_success_headers(serializer.data)
         return Response(response_serializer.data, status=201, headers=headers)
