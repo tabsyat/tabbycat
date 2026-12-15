@@ -636,7 +636,7 @@ class TabbycatTableBuilder(BaseTableBuilder):
                 if a['position'] != AdjudicatorAllocation.POSITION_ONLY:
                     descriptors.append(self.ADJ_POSITION_NAMES[a['position']])
                 if (for_admin or self.tournament.pref('show_adjudicator_institutions')) and \
-                        a['adj'].institution is not None:
+                        a['adj'].institution is not None and not (a['adj'].anonymous and not unredact):
                     descriptors.append(escape(a['adj'].institution.code))
                 if a.get('split', False):
                     if getattr(debate.confirmed_ballot, 'self_split', False):
