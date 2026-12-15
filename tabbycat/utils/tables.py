@@ -583,7 +583,8 @@ class TabbycatTableBuilder(BaseTableBuilder):
                 'key': "institution",
                 'icon': 'house',
                 'tooltip': _("Institution"),
-            }, [escape(adj.institution.code) if adj.institution else self.BLANK_TEXT for adj in adjudicators])
+            }, [escape(adj.institution.code) if adj.institution and not (adj.anonymous and not unredact)
+                else self.BLANK_TEXT for adj in adjudicators])
 
         if show_metadata:
             adjcore_header = {
