@@ -1398,7 +1398,7 @@ class TeamCodeNames(ChoicePreference):
 
 @tournament_preferences_registry.register
 class ParticipantCodeNames(ChoicePreference):
-    help_text = _("Whether and how to use code names for participants")
+    help_text = _("Whether and how to use code names for teams. If enabled, code names can also be entered in the simple team importer")
     verbose_name = _("Participant code names")
     section = ui_options
     name = 'participant_code_names'
@@ -1455,19 +1455,6 @@ class ShowSeedInImporter(ChoicePreference):
         ('off', _("Do not ask for team seed")),
         ('numeric', _("Ask for numeric team seed")),
         ('title', _("Ask for descriptive team seed name")),
-    )
-    default = 'off'
-
-
-@tournament_preferences_registry.register
-class ShowCodeNameInImporter(ChoicePreference):
-    help_text = _("Input team code names in simple team importer")
-    verbose_name = _("Enable team code names in importer")
-    section = ui_options
-    name = 'show_code_name_in_importer'
-    choices = (
-        ('off', _("Do not ask for team code name")),
-        ('on', _("Ask for team code name")),
     )
     default = 'off'
 
