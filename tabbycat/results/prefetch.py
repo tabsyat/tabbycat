@@ -40,7 +40,7 @@ def populate_wins_for_debateteams(debateteams):
             debateteam._points = None
 
 
-def populate_confirmed_ballots(debates, motions=False, results=False):
+def populate_confirmed_ballots(debates, motions=False, results=False, tournament=None):
     """Sets an attribute `_confirmed_ballot` on each Debate, each being the
     BallotSubmission instance for that debate.
 
@@ -65,7 +65,7 @@ def populate_confirmed_ballots(debates, motions=False, results=False):
         debate._confirmed_ballot = ballotsubs_by_debate_id.get(debate.id, None)
 
     if results:
-        populate_results(confirmed_ballots)
+        populate_results(confirmed_ballots, tournament=tournament)
 
 
 def populate_checkins(debates, tournament):
@@ -95,6 +95,7 @@ def populate_results(ballotsubs, tournament=None):
 
     results_by_debate_id = {}
     results_by_ballotsub_id = {}
+    rounds_by_id = {}
 
     debateteams = DebateTeam.objects.filter(
         debate__ballotsubmission__in=ballotsubs,
@@ -105,11 +106,18 @@ def populate_results(ballotsubs, tournament=None):
 
     # Create the DebateResults
     for ballotsub in ballotsubs:
+        # Joined ballots have separate Round instances. Share the instance so
+        # cached properties such as is_last are evaluated once per round.
+        debate = ballotsub.debate
+        if debate.round_id not in rounds_by_id:
+            rounds_by_id[debate.round_id] = debate.round
+        debate.round = rounds_by_id[debate.round_id]
+
         if ballotsub.debate_id in bye_debate_ids:
             sides = [DebateSide.BYE]
         else:
             sides = range(nsides_per_debate.get(ballotsub.debate_id, tournament.pref('teams_in_debate')))
-        result = DebateResult(ballotsub, load=False, sides=sides, criteria=criteria)
+        result = DebateResult(ballotsub, load=False, sides=sides, criteria=criteria, tournament=tournament)
         result.init_blank_buffer()
 
         ballotsub._result = result

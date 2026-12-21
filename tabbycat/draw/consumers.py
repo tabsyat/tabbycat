@@ -4,8 +4,11 @@ from asgiref.sync import async_to_sync
 from channels.consumer import SyncConsumer
 from channels.generic.websocket import JsonWebsocketConsumer
 from channels.layers import get_channel_layer
+from django.db import transaction
+from django.db.models import prefetch_related_objects
 
 from actionlog.models import ActionLogEntry
+from adjallocation.allocation import save_adjudicator_allocations
 from adjallocation.serializers import SimpleDebateAllocationSerializer, SimpleDebateImportanceSerializer
 from participants.models import Adjudicator, Team
 from tournaments.mixins import RoundWebsocketMixin
@@ -53,7 +56,7 @@ class BaseAdjudicatorContainerConsumer(SuperuserRequiredWebsocketMixin, RoundWeb
         """ Retrieve either the debates or panels from the JSON id keys """
         ids = [id for (id, d_or_p) in debates_or_panels.items()]
         debates_or_panels = list(self.model.objects.filter(
-            id__in=ids, round__tournament=self.tournament))
+            id__in=ids, round__tournament=self.tournament).select_related('round'))
         # TODO: error handling if return items fewer/more than expected
         return debates_or_panels
 
@@ -70,38 +73,25 @@ class BaseAdjudicatorContainerConsumer(SuperuserRequiredWebsocketMixin, RoundWeb
         del content_to_return['importance'] # Reserialise as debatesOrPanels
         self.return_attributes(content_to_return, serialized)
 
-    def delete_adjudicators(self, debate_or_panel, adj_ids):
-        return debate_or_panel.related_adjudicator_set.exclude(
-            adjudicator_id__in=adj_ids).delete()
-
-    def create_adjudicators(self, debate_or_panel, adj_id, adj_type):
-        return debate_or_panel.related_adjudicator_set.update_or_create(
-            adjudicator_id=adj_id, defaults={'type': adj_type})
-
     def receive_adjudicators(self, content):
         """ Update adjudicators on the django data then reserialize/return it """
-        changes = {int(c['id']): c for c in content['adjudicators']}
-        # TODO: prefetch the adjudicator allocation objects
+        changes = {
+            int(change['id']): {
+                int(adj_id): role for role, ids in change['adjudicators'].items() for adj_id in ids
+            }
+            for change in content['adjudicators']
+        }
         debates_or_panels = self.get_debates_or_panels(changes)
-        for d_or_p in debates_or_panels:
-            sent_allocation = changes[d_or_p.id]['adjudicators']
-            sent_allocation_ids = []
-            for (position, position_ids) in sent_allocation.items():
-                sent_allocation_ids.extend(adj_id for adj_id in position_ids)
-            if Adjudicator.objects.filter(id__in=sent_allocation_ids,
-                    tournament=self.tournament).count() != len(set(sent_allocation_ids)):
-                continue
+        adjudicator_ids = {adj_id for obj in debates_or_panels for adj_id in changes[obj.pk]}
+        valid_ids = set(Adjudicator.objects.filter(pk__in=adjudicator_ids, tournament=self.tournament)
+            .values_list('pk', flat=True))
+        save_adjudicator_allocations({
+            obj: changes[obj.pk] for obj in debates_or_panels if valid_ids.issuperset(changes[obj.pk])
+        })
 
-            # Delete adjudicators in the posted information
-            self.delete_adjudicators(d_or_p, sent_allocation_ids)
-            # Re-create positions of adjudicators in debate
-            for (position, position_ids) in sent_allocation.items():
-                for adjudicator_id in position_ids:
-                    self.create_adjudicators(d_or_p, adjudicator_id, position)
-
-        # Re-fetch the modified data
-        # TODO: is it necessary to re-fetch? Or should the objects be returned?
-        debates_or_panels = self.get_debates_or_panels(changes)
+        if debates_or_panels:
+            manager = debates_or_panels[0].related_adjudicator_set
+            prefetch_related_objects(debates_or_panels, manager.field.remote_field.get_accessor_name())
         serialized = self.adjudicators_serializer(debates_or_panels, many=True)
         content_to_return = content.copy()
         del content_to_return['adjudicators']
@@ -160,11 +150,16 @@ class DebateEditConsumer(BaseAdjudicatorContainerConsumer):
 
         return super().receive_json(content)
 
+    @transaction.atomic
     def modify_debate_teams(self, debate, sent_teams):
         sent_team_ids = [team_id for team_id in sent_teams if team_id is not None]
         if Team.objects.filter(id__in=sent_team_ids,
                 tournament=self.tournament).count() != len(set(sent_team_ids)):
             return
+
+        existing_teams = dict(debate.debateteam_set.values_list('side', 'team_id'))
+        new_teams = {side: team_id for side, team_id in enumerate(sent_teams) if team_id is not None}
+        matchup_changed = existing_teams != new_teams
 
         # Delete existing entries that won't be wanted (there shouldn't be any, but just in case)
         delete_count, deleted = debate.debateteam_set.exclude(side__in=self.tournament.sides).delete()
@@ -187,6 +182,13 @@ class DebateEditConsumer(BaseAdjudicatorContainerConsumer):
                 logger.debug("%s debate team: %s in [%s] is now %s",
                              "Created" if created else "Updated",
                              side, debate.matchup, team_id)
+
+        if matchup_changed:
+            # Generated flags describe the original matchup and side assignments.
+            # In particular, a pullup must not be inherited by a replacement team.
+            debate.flags = []
+            debate.save(update_fields=['flags'])
+            debate.debateteam_set.update(flags=[])
 
         debate._populate_teams()
 
