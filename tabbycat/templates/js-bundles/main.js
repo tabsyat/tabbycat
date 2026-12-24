@@ -10,8 +10,10 @@ window.bootstrap = bootstrap
 
 // Generic Templates
 import CheckboxTablesContainer from '../tables/CheckboxTablesContainer.vue'
+import AvailabilityMatrixContainer from '../../availability/templates/AvailabilityMatrixContainer.vue'
 import TablesContainer from '../tables/TablesContainer.vue'
 // App Templates
+import AvailabilityTableContainer from '../../availability/templates/AvailabilityTableContainer.vue'
 import EliminationBracketContainer from '../../breakqual/templates/EliminationBracketContainer.vue'
 import CheckInStatusContainer from '../../checkins/templates/CheckInStatusContainer.vue'
 import DiversityContainer from '../../participants/templates/DiversityContainer.vue'
@@ -77,26 +79,6 @@ $.fn.extend({
 // TCI: Mount global jquery stuff here
 // -----------------------------------------------------------------------------
 
-function disabledTriggeredForm (triggeredForm) {
-  var triggeredButton = $('[type=submit]:focus')[0] // CLicked button
-  var submitValue = $(triggeredButton).attr('value')
-  var submitName = $(triggeredButton).attr('name')
-
-  if ($(triggeredButton).prop('disabled') === undefined ||
-      $(triggeredButton).prop('disabled') === false) {
-    // Add new dummy field with the button's values
-    // (so they pass through despite disabled state)
-    if (submitValue !== undefined || submitName !== undefined) {
-      $('<input />')
-        .attr('type', 'hidden')
-        .attr('name', submitName)
-        .attr('value', submitValue)
-        .appendTo(triggeredForm)
-    }
-    $.fn.loadButton(triggeredButton, triggeredForm)
-  }
-}
-
 $(document).ready(() => {
   // Enable hover tooltips for all elements
   new bootstrap.Tooltip(document.body, { selector: '[data-bs-toggle=tooltip]', html: true })
@@ -109,9 +91,25 @@ $(document).ready(() => {
     $('#sidebar .collapse').removeClass('show')
   }
 
-  // Auto disable submit buttons for forms upon submission (prevent double-sub)
-  $('form').submit(function () {
-    disabledTriggeredForm(this)
+  // Keep the submit button enabled so its action is included in the request.
+  let submittingForms = new WeakSet()
+  document.addEventListener('submit', (event) => {
+    if (event.defaultPrevented) return
+
+    const form = event.target
+    if (submittingForms.has(form)) {
+      event.preventDefault()
+      return
+    }
+
+    submittingForms.add(form)
+    // A later submit handler can cancel navigation and leave the form open.
+    window.setTimeout(() => {
+      if (event.defaultPrevented) submittingForms.delete(form)
+    }, 0)
+  })
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) submittingForms = new WeakSet()
   })
 
   // Auto disable submit buttons for buttons that POST
@@ -178,7 +176,9 @@ $(document).ready(() => {
 // Table-based Views
 vueComponents.TablesContainer = TablesContainer
 vueComponents.CheckboxTablesContainer = CheckboxTablesContainer
+vueComponents.AvailabilityMatrixContainer = AvailabilityMatrixContainer
 vueComponents.ResultsTablesContainer = ResultsTablesContainer
+vueComponents.AvailabilityTableContainer = AvailabilityTableContainer
 // Checkin Statuses
 vueComponents.CheckInStatusContainer = CheckInStatusContainer
 // Break Bracket
