@@ -55,7 +55,7 @@ if (window.buildData.sentry === true) {
 $.fn.extend({
   showAlert: function (alerttype, message, timeout) {
     $('#messages-container').prepend(`
-      <div id='alertdiv' class='alert alert-${alerttype} fade show'>
+     <div id='alertdiv' class='alert alert-${alerttype} alert-dismissible fade show'>
         <button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'>
         </button>${message}
       </div>`)
