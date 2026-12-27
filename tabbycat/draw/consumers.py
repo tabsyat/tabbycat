@@ -5,6 +5,7 @@ from channels.generic.websocket import JsonWebsocketConsumer
 from django.db import transaction
 from django.db.models import prefetch_related_objects, ProtectedError
 from django.utils.html import escape
+from django.utils.translation import gettext as _
 
 from actionlog.models import ActionLogEntry
 from adjallocation.allocation import get_protected_adjudicators_message, save_adjudicator_allocations
@@ -77,6 +78,24 @@ class BaseAdjudicatorContainerConsumer(SuperuserRequiredWebsocketMixin, RoundWeb
         del content_to_return['importance'] # Reserialise as debatesOrPanels
         self.return_attributes(content_to_return, serialized)
 
+    def get_other_seats(self, debates_or_panels, changes):
+        """ Find where adjudicators being added are still on another debate or
+        panel in the round, i.e. the page is out of date, for example because
+        the change that moved them was refused or never arrived """
+        if not debates_or_panels:
+            return []
+        manager = debates_or_panels[0].related_adjudicator_set
+        seats = list(manager.model.objects.filter(**{
+            'adjudicator__in': {adj_id for obj in debates_or_panels for adj_id in changes[obj.pk]},
+            f'{manager.field.name}__round__in': {obj.round_id for obj in debates_or_panels},
+        }).select_related('adjudicator', f'{manager.field.name}__round'))
+        current = {(getattr(seat, manager.field.attname), seat.adjudicator_id) for seat in seats}
+        added = {(obj.round_id, adj_id) for obj in debates_or_panels for adj_id in changes[obj.pk]
+            if (obj.pk, adj_id) not in current}
+        return [(getattr(seat, manager.field.name), seat.adjudicator) for seat in seats
+            if getattr(seat, manager.field.attname) not in changes and
+            (getattr(seat, manager.field.name).round_id, seat.adjudicator_id) in added]
+
     def receive_adjudicators(self, content):
         """ Update adjudicators on the django data then reserialize/return it """
         changes = {
@@ -90,12 +109,19 @@ class BaseAdjudicatorContainerConsumer(SuperuserRequiredWebsocketMixin, RoundWeb
         valid_ids = set(Adjudicator.objects.filter(pk__in=adjudicator_ids, tournament=self.tournament)
             .values_list('pk', flat=True))
         error = None
-        try:
-            save_adjudicator_allocations({
-                obj: changes[obj.pk] for obj in debates_or_panels if valid_ids.issuperset(changes[obj.pk])
-            })
-        except ProtectedError as e:
-            error = escape(get_protected_adjudicators_message(e))
+        other_seats = self.get_other_seats(debates_or_panels, changes)
+        if other_seats:
+            error = escape(_("No adjudicators were changed, because this page was out of date. These adjudicators "
+                "are still on another panel: %(names)s. The saved panels are now shown, so please try again.") % {
+                'names': ", ".join(sorted({adj.name for _obj, adj in other_seats}))})
+            debates_or_panels.extend({obj.pk: obj for obj, _adj in other_seats}.values())
+        else:
+            try:
+                save_adjudicator_allocations({
+                    obj: changes[obj.pk] for obj in debates_or_panels if valid_ids.issuperset(changes[obj.pk])
+                })
+            except ProtectedError as e:
+                error = escape(get_protected_adjudicators_message(e))
 
         if debates_or_panels:
             manager = debates_or_panels[0].related_adjudicator_set

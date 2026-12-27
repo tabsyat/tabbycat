@@ -120,6 +120,30 @@ class ManualEditTests(ProtectedPanelsTestCase):
         self.consumer.return_attributes.assert_called_once()
         self.assertEqual((self.roles(self.other_debate)['C'], self.roles(self.debate)['C']), chairs)
 
+    def test_move_after_refused_move(self):
+        """The page still shows the first move when the second is made, so the second
+        doesn't mention the debate that the adjudicator is actually still in."""
+        third_debate = self.round.debate_set.order_by('id')[2]
+        first, second, third = self.roles(self.debate), self.roles(self.other_debate), self.roles(third_debate)
+        adj = first['C'][0]
+        self.consumer.receive_json({'adjudicators': [
+            {'id': self.debate.pk, 'adjudicators': {**first, 'C': []}},
+            {'id': self.other_debate.pk, 'adjudicators': {**second, 'P': second['P'] + [adj]}},
+        ]})
+        self.consumer.receive_json({'adjudicators': [
+            {'id': self.other_debate.pk, 'adjudicators': second},
+            {'id': third_debate.pk, 'adjudicators': {**third, 'P': third['P'] + [adj]}},
+        ]})
+
+        seats = DebateAdjudicator.objects.filter(debate__round=self.round, adjudicator=adj)
+        self.assertEqual([seat.debate for seat in seats], [self.debate])
+        self.assertEqual(self.consumer.send_json.call_count, 2)
+        self.consumer.return_attributes.assert_not_called()
+        payload = self.consumer.send_json.call_args.args[0]
+        self.assertIn("out of date", payload['message']['text'])
+        # The page also gets the debate that it had wrong
+        self.assertEqual({d['id'] for d in payload['debatesOrPanels']}, {self.debate.pk, self.other_debate.pk, third_debate.pk})
+
     def test_role_change_allowed_with_scoresheets(self):
         scores = SpeakerScoreByAdj.objects.count()
         roles = self.roles(self.debate)
