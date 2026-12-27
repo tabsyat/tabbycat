@@ -1,10 +1,11 @@
 from django.contrib.auth import get_user_model
 
 from adjallocation.allocators.hungarian import ConsensusHungarianAllocator, VotingHungarianAllocator
+from adjfeedback.dbutils import delete_all_feedback_for_round
 from availability.utils import activate_all, set_availability
 from draw.manager import DrawManager
 from draw.models import Debate
-from results.dbutils import add_results_to_round
+from results.dbutils import add_results_to_round, delete_all_ballotsubs_for_round
 from results.management.commands.generateresults import GenerateResultsCommandMixin
 from tournaments.models import Round
 from utils.management.base import RoundCommand
@@ -20,6 +21,9 @@ class Command(GenerateResultsCommandMixin, RoundCommand):
 
     def handle_round(self, round, **options):
         self.stdout.write("Deleting all debates in round '{}'...".format(round.name))
+        # Adjudicators' scores and feedback protect their debates from deletion
+        delete_all_feedback_for_round(round)
+        delete_all_ballotsubs_for_round(round)
         Debate.objects.filter(round=round).delete()
         round.draw_status = Round.Status.NONE
         round.save()

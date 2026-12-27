@@ -2,10 +2,27 @@ import logging
 from warnings import warn
 
 from django.db import transaction
+from django.utils.translation import gettext as _
 
 from adjallocation.models import DebateAdjudicator
 
 logger = logging.getLogger(__name__)
+
+
+def get_protected_adjudicators_message(error):
+    """Describes a `ProtectedError` raised by removing adjudicators from debates."""
+    ids = {}
+    for obj in error.protected_objects:
+        ids.setdefault(type(obj), []).append(obj.pk)
+
+    names = set()
+    for model, pks in ids.items():
+        field = 'debate_adjudicator' if hasattr(model, 'debate_adjudicator_id') else 'source_adjudicator'
+        names.update(model.objects.filter(pk__in=pks).values_list(f'{field}__adjudicator__name', flat=True))
+
+    return _("No adjudicators were changed, because there are already scores or feedback from: %(names)s. "
+        "Please check that this is the right round. To remove them from their debates anyway, "
+        "delete those ballots and feedback first.") % {'names': ", ".join(sorted(names))}
 
 
 @transaction.atomic
@@ -20,6 +37,9 @@ def save_adjudicator_allocations(allocations, *, replace=False):
     including confirmation and any related records, and update their roles.
     Copying preformed panels uses `replace=True` to clear and rebuild each
     debate's roster. An empty roster clears the assignments in either mode.
+
+    Raises `ProtectedError`, without saving anything, if an adjudicator to be
+    removed has scores or has given feedback in that debate.
     """
     if not allocations:
         return

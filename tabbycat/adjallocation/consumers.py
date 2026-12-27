@@ -3,7 +3,8 @@ from itertools import groupby
 from operator import attrgetter
 
 from django.db import transaction
-from django.db.models import F, Prefetch
+from django.db.models import F, Prefetch, ProtectedError
+from django.utils.html import escape
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _, ngettext
 
@@ -15,7 +16,7 @@ from participants.prefetch import populate_win_counts
 from tournaments.models import Round
 from users.permissions import Permission
 
-from .allocation import save_adjudicator_allocations
+from .allocation import get_protected_adjudicators_message, save_adjudicator_allocations
 from .allocators.base import AdjudicatorAllocationError
 from .allocators.hungarian import ConsensusHungarianAllocator, VotingHungarianAllocator
 from .models import PreformedPanel
@@ -87,7 +88,11 @@ class AdjudicatorAllocationWorkerConsumer(EditDebateOrPanelWorkerMixin):
                 allocator = DirectPreformedPanelAllocator(debates, panels, round)
 
             debates, panels = allocator.allocate()
-            copy_panels_to_debates(debates, panels)
+            try:
+                copy_panels_to_debates(debates, panels)
+            except ProtectedError as e:
+                self.return_error(event['extra']['group_name'], escape(get_protected_adjudicators_message(e)))
+                return
 
             self.log_action(event['extra'], round, ActionLogEntry.ActionType.PREFORMED_PANELS_DEBATES_AUTO)
 
@@ -109,10 +114,14 @@ class AdjudicatorAllocationWorkerConsumer(EditDebateOrPanelWorkerMixin):
                 self.return_error(event['extra']['group_name'], str(e))
                 return
 
-            save_adjudicator_allocations({
-                alloc.container: {adj.pk: role for adj, role in alloc.with_debateadj_types() if adj is not None}
-                for alloc in allocation
-            })
+            try:
+                save_adjudicator_allocations({
+                    alloc.container: {adj.pk: role for adj, role in alloc.with_debateadj_types() if adj is not None}
+                    for alloc in allocation
+                })
+            except ProtectedError as e:
+                self.return_error(event['extra']['group_name'], escape(get_protected_adjudicators_message(e)))
+                return
 
             self.log_action(event['extra'], round, ActionLogEntry.ActionType.ADJUDICATORS_AUTO)
 

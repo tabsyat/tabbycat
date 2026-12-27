@@ -9,6 +9,7 @@ from actionlog.models import ActionLogEntry
 from draw.dbutils import delete_round_draw
 from draw.models import DebateTeam, TeamSideAllocation
 from draw.utils import opposite_side
+from results.models import BallotSubmission
 from tournaments.models import Round
 from users.models import UserPermission
 from users.permissions import Permission
@@ -284,6 +285,7 @@ class SideAllocationsEditingTest(CompletedTournamentTestMixin, TestCase):
     def setUp(self):
         super().setUp()
         self.target_round = self.tournament.round_set.get(seq=4)
+        BallotSubmission.objects.filter(debate__round=self.target_round).delete()
         delete_round_draw(self.target_round)
         self.source_round = self.tournament.round_set.get(seq=3)
 

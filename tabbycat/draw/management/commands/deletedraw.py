@@ -1,3 +1,6 @@
+from django.core.management.base import CommandError
+from django.db.models import ProtectedError
+
 from utils.management.base import RoundCommand
 
 from ...dbutils import delete_round_draw
@@ -10,4 +13,8 @@ class Command(RoundCommand):
 
     def handle_round(self, round, **options):
         self.stdout.write("Deleting all debates in round '{}'...".format(round.name))
-        delete_round_draw(round)
+        try:
+            delete_round_draw(round)
+        except ProtectedError as e:
+            raise CommandError("There are already scores or feedback from adjudicators in round '{}'. "
+                "Delete those ballots and feedback first.".format(round.name)) from e

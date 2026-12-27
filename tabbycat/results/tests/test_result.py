@@ -140,14 +140,14 @@ class BaseTestDebateResult(TestCase):
 
         self.set_tournament_preference('debate_rules', 'substantive_speakers', nspeakers)
 
+        # clear existing ballots, whose scores would stop adjudicators being removed
+        self.debate.ballotsubmission_set.all().delete()
+
         # set debate adjudicators (depends on how many adjs there are, so can't do in setUp())
         self.debate.adjudicators.chair = self.adjs[0]
         self.debate.adjudicators.panellists = self.adjs[1:nadjs]
         with suppress_logs('adjallocation.allocation', logging.INFO):
             self.debate.adjudicators.save()
-
-        # unconfirm existing ballots
-        self.debate.ballotsubmission_set.update(confirmed=False)
 
         ballotsub = BallotSubmission.objects.create(debate=self.debate, confirmed=True,
                 submitter_type=BallotSubmission.Submitter.TABROOM)

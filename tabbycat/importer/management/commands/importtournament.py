@@ -7,6 +7,7 @@ from django.template.defaultfilters import slugify
 
 import participants.models as pm
 import venues.models as vm
+from adjfeedback.models import AdjudicatorFeedback
 from draw.models import DebateTeam
 from importer.importers import DUPLICATE_INFO, importer_registry, TournamentDataImporterFatalError
 from tournaments.forms import TournamentStartForm
@@ -242,7 +243,9 @@ class Command(BaseCommand):
                 response = input("Are you sure? (yes/no) ")
                 if response != "yes":
                     raise CommandError("Cancelled by user.")
-            DebateTeam.objects.filter(team__tournament__slug=slug).delete()  # protected from cascade deletion
+            # These protect the tournament from cascade deletion
+            AdjudicatorFeedback.objects.filter(source_adjudicator__debate__round__tournament__slug=slug).delete()
+            DebateTeam.objects.filter(team__tournament__slug=slug).delete()
             Tournament.objects.filter(slug=slug).delete()
 
         elif not exists and self.options['keep_existing']:

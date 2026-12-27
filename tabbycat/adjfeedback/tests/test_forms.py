@@ -2,6 +2,7 @@ from django.test import TestCase
 
 from adjallocation.models import DebateAdjudicator
 from adjfeedback.forms import make_feedback_form_class, make_feedback_form_class_for_adj, make_feedback_form_class_for_team
+from adjfeedback.models import AdjudicatorFeedback
 from breakqual.models import BreakCategory
 from draw.models import Debate, DebateTeam
 from participants.models import Adjudicator, Institution, Speaker, Team
@@ -40,6 +41,7 @@ class TestFeedbackFormRoundScope(TestCase):
         self.elim_debate = self._create_debate(self.elim, (0, 2), (0, 2))
 
     def tearDown(self):
+        AdjudicatorFeedback.objects.all().delete()
         DebateTeam.objects.all().delete()
         Institution.objects.all().delete()
         Venue.objects.all().delete()

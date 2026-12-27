@@ -366,6 +366,7 @@ class PairingViewsetTests(CompletedTournamentTestMixin, APITestCase):
 
     def test_generate_draw_returns_pairing_urls(self):
         self.client.login(username="admin", password="admin")
+        BallotSubmission.objects.filter(debate__round=self.round).delete()
         self.round.draw_status = Round.Status.NONE
         self.round.save(update_fields=['draw_status'])
         for team in self.tournament.team_set.order_by('pk')[:4]:
@@ -855,6 +856,7 @@ class RoundActionTests(CompletedTournamentTestMixin, APITestCase):
         self.assertEqual(log.tournament, self.tournament)
 
     def test_delete_all_pairings(self):
+        BallotSubmission.objects.filter(debate__round=self.round).delete()
         self.assertTrue(self.round.debate_set.exists())
         response = self.client.delete(self.reverse_url('api-pairing-list'))
 

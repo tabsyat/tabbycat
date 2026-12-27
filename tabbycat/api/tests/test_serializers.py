@@ -378,6 +378,7 @@ class BallotSerializerTests(APITestCase):
         RoundMotion.objects.bulk_create([RoundMotion(seq=i, motion=motion, round=self.round) for i, motion in enumerate([self.m1, self.m2])])
 
     def tearDown(self):
+        self.debate.ballotsubmission_set.all().delete()
         self.debate.delete()
         self.tournament.actionlogentry_set.all().delete()
         self.tournament.delete()

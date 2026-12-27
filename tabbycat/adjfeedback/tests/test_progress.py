@@ -41,6 +41,7 @@ class TestFeedbackProgress(TestCase):
         self.rd = Round.objects.create(tournament=self.tournament, seq=1, schedule_group=1, abbreviation="R1")
 
     def tearDown(self):
+        AdjudicatorFeedback.objects.all().delete()
         DebateTeam.objects.all().delete()
         Institution.objects.all().delete()
         Venue.objects.all().delete()

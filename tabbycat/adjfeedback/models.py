@@ -68,8 +68,8 @@ class AdjudicatorFeedback(Submission):
         verbose_name=_("adjudicator"))
     score = models.FloatField(verbose_name=_("score"))
 
-    # cascade to avoid double-null sources, each feedback must have exactly one source
-    source_adjudicator = models.ForeignKey('adjallocation.DebateAdjudicator', models.CASCADE, blank=True, null=True,
+    # cascade or protect to avoid double-null sources, each feedback must have exactly one source
+    source_adjudicator = models.ForeignKey('adjallocation.DebateAdjudicator', models.PROTECT, blank=True, null=True,
         verbose_name=_("source adjudicator"))
     source_team = models.ForeignKey('draw.DebateTeam', models.CASCADE, blank=True, null=True,
         verbose_name=_("source team"))

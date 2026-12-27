@@ -3,10 +3,11 @@ import logging
 from channels.consumer import SyncConsumer
 from channels.generic.websocket import JsonWebsocketConsumer
 from django.db import transaction
-from django.db.models import prefetch_related_objects
+from django.db.models import prefetch_related_objects, ProtectedError
+from django.utils.html import escape
 
 from actionlog.models import ActionLogEntry
-from adjallocation.allocation import save_adjudicator_allocations
+from adjallocation.allocation import get_protected_adjudicators_message, save_adjudicator_allocations
 from adjallocation.serializers import SimpleDebateAllocationSerializer, SimpleDebateImportanceSerializer
 from participants.models import Adjudicator, Team
 from tournaments.mixins import RoundWebsocketMixin
@@ -88,14 +89,23 @@ class BaseAdjudicatorContainerConsumer(SuperuserRequiredWebsocketMixin, RoundWeb
         adjudicator_ids = {adj_id for obj in debates_or_panels for adj_id in changes[obj.pk]}
         valid_ids = set(Adjudicator.objects.filter(pk__in=adjudicator_ids, tournament=self.tournament)
             .values_list('pk', flat=True))
-        save_adjudicator_allocations({
-            obj: changes[obj.pk] for obj in debates_or_panels if valid_ids.issuperset(changes[obj.pk])
-        })
+        error = None
+        try:
+            save_adjudicator_allocations({
+                obj: changes[obj.pk] for obj in debates_or_panels if valid_ids.issuperset(changes[obj.pk])
+            })
+        except ProtectedError as e:
+            error = escape(get_protected_adjudicators_message(e))
 
         if debates_or_panels:
             manager = debates_or_panels[0].related_adjudicator_set
             prefetch_related_objects(debates_or_panels, manager.field.remote_field.get_accessor_name())
         serialized = self.adjudicators_serializer(debates_or_panels, many=True)
+        if error:
+            # Leave out the component ID so that the sender's page also reverts to the saved panels
+            self.send_json({'debatesOrPanels': serialized.data, 'message': {'text': error, 'type': 'danger'}})
+            return
+
         content_to_return = content.copy()
         del content_to_return['adjudicators']
         self.return_attributes(content_to_return, serialized)

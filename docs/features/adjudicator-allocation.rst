@@ -47,6 +47,8 @@ Once you click *Auto-Allocate Adjudicators* the modal should disappear and your 
 
 Once your adjudicators have been allocated you can drag and drop them on to different panels. You can also drag and drop them to the 'unused area' (the gray bar at the bottom of the page) if you wish to store them temporarily or remove them from the draw. Dropping an adjudicator into the chair position will 'swap' that adjudicator into the previous position of the new chair.
 
+.. note:: Adjudicators can't be moved out of a debate once their scores have been entered (when each adjudicator has their own ballot) or they have given feedback, since this would delete those scores and feedback. If you do need to move them, delete the relevant ballots and feedback in the **Edit Database** area first.
+
 Saving, Live Updates, and Sharing
 =================================
 

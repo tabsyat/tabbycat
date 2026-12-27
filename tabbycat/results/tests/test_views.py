@@ -119,6 +119,7 @@ class PublicResultsForRoundViewTestCase(ConditionalTableViewTestsMixin, TestCase
                 self.assertNotIn(settings.SESSION_COOKIE_NAME, response.cookies)
 
     def test_debate_view_without_pairings(self):
+        BallotSubmission.objects.filter(debate__round=self.round).delete()
         self.round.debate_set.all().delete()
         self.round.completed = False
         self.round.silent = True

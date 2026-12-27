@@ -255,7 +255,7 @@ class TeamScoreByAdj(models.Model):
     Mostly redundant; is necessary however for voting elimination ballots."""
     ballot_submission = models.ForeignKey(BallotSubmission, models.CASCADE,
         verbose_name=_("ballot submission"))
-    debate_adjudicator = models.ForeignKey('adjallocation.DebateAdjudicator', models.CASCADE,
+    debate_adjudicator = models.ForeignKey('adjallocation.DebateAdjudicator', models.PROTECT,
         verbose_name=_("debate adjudicator"))
     debate_team = models.ForeignKey('draw.DebateTeam', models.CASCADE,
         verbose_name=_("debate team"))
@@ -299,7 +299,7 @@ class SpeakerScoreByAdj(models.Model):
     """Holds score given by a particular adjudicator in a debate."""
     ballot_submission = models.ForeignKey(BallotSubmission, models.CASCADE,
         verbose_name=_("ballot submission"))
-    debate_adjudicator = models.ForeignKey('adjallocation.DebateAdjudicator', models.CASCADE,
+    debate_adjudicator = models.ForeignKey('adjallocation.DebateAdjudicator', models.PROTECT,
         verbose_name=_("debate adjudicator"))
     debate_team = models.ForeignKey('draw.DebateTeam', models.CASCADE,
         verbose_name=_("debate team"))

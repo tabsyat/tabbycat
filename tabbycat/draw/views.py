@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from django.conf import settings
 from django.contrib import messages
 from django.db import DatabaseError, transaction
-from django.db.models import OuterRef, Subquery
+from django.db.models import OuterRef, ProtectedError, Subquery
 from django.http import HttpResponseRedirect, JsonResponse
 from django.utils import timezone
 from django.utils.functional import cached_property
@@ -794,10 +794,17 @@ class ConfirmDrawRegenerationView(LogActionMixin, AdministratorMixin, RoundMixin
         return kwargs
 
     def form_valid(self, form):
-        # If selected, overwrite preformed panels from current debates before deletion
+        debates = list(Debate.objects.filter(round=self.round).prefetch_related('debateadjudicator_set__adjudicator'))
+        try:
+            delete_round_draw(self.round)
+        except ProtectedError:
+            form.add_error(None, _("The draw can't be deleted, because there are already scores or feedback "
+                "from its adjudicators. Please delete those ballots and feedback first."))
+            return self.form_invalid(form)
+
+        # If selected, overwrite preformed panels with the panels of the deleted debates
         if form.cleaned_data.get('overwrite_preformed_panels'):
             self.round.preformedpanel_set.all().delete()
-            debates = Debate.objects.filter(round=self.round).prefetch_related('debateadjudicator_set__adjudicator')
             for debate in debates:
                 panel = PreformedPanel.objects.create(
                     round=self.round,
@@ -815,7 +822,6 @@ class ConfirmDrawRegenerationView(LogActionMixin, AdministratorMixin, RoundMixin
                     )
             messages.success(self.request, _("Overwrote preformed panels with current panels."))
 
-        delete_round_draw(self.round)
         messages.success(self.request, _("Deleted the draw. You can now recreate it as normal."))
         return super().form_valid(form)
 
